@@ -1224,76 +1224,60 @@
     }
 
     function copyCompatibleAppsScript() {
-      const scriptCode = `function doPost(e) {
-  var lock = LockService.getScriptLock();
-  lock.tryLock(15000);
-  try {
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-    var raw = '';
-    if (e && e.postData && e.postData.contents) {
-      raw = e.postData.contents;
-    } else if (e && e.parameter && e.parameter.payload) {
-      raw = e.parameter.payload;
-    }
-    var data = raw ? JSON.parse(raw) : (e ? e.parameter : {});
+      const scriptCode = [
+        'function doPost(e) {',
+        '  var lock = LockService.getScriptLock();',
+        '  lock.tryLock(15000);',
+        '  try {',
+        '    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];',
+        '    var raw = "";',
+        '    if (e && e.postData && e.postData.contents) {',
+        '      raw = e.postData.contents;',
+        '    } else if (e && e.parameter && e.parameter.payload) {',
+        '      raw = e.parameter.payload;',
+        '    }',
+        '    var data = raw ? JSON.parse(raw) : (e ? e.parameter : {});',
+        '    var lastCol = Math.max(sheet.getLastColumn(), 74);',
+        '    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];',
+        '    var nextRow = sheet.getLastRow() + 1;',
+        '    var estDateColIndex = -1;',
+        '    var taxIdColIndex = -1;',
+        '    var rowValues = headers.map(function(h, idx) {',
+        '      var key = String(h || "").trim();',
+        '      if (!key) return "";',
+        '      if (key === "設立日期" || key === "核准設立日期") estDateColIndex = idx + 1;',
+        '      if (key === "統一編號" || key === "營利事業統一編號") taxIdColIndex = idx + 1;',
+        '      return data[key] !== undefined ? data[key] : "";',
+        '    });',
+        '    sheet.getRange(nextRow, 1, 1, rowValues.length).setValues([rowValues]);',
+        '    var taxIdStr = data["統一編號"] !== undefined ? String(data["統一編號"]) : "";',
+        '    if (taxIdStr !== "" && taxIdColIndex > 0) {',
+        '      sheet.getRange(nextRow, taxIdColIndex).setNumberFormat("@").setValue(taxIdStr);',
+        '    }',
+        '    var estDateStr = (data["設立日期"] !== undefined && data["設立日期"] !== "") ? String(data["設立日期"]) : (data["AM"] !== undefined ? String(data["AM"]) : "");',
+        '    if (estDateStr !== "") {',
+        '      if (estDateColIndex > 0) sheet.getRange(nextRow, estDateColIndex).setNumberFormat("@").setValue(estDateStr);',
+        '      sheet.getRange(nextRow, 39).setNumberFormat("@").setValue(estDateStr);',
+        '    }',
+        '    var bhCols = ["BH","BI","BJ","BK","BL","BM","BN","BO","BP","BQ","BR","BS","BT","BU","BV"];',
+        '    var subtotalCols = { BL: true, BQ: true, BV: true };',
+        '    for (var i = 0; i < bhCols.length; i++) {',
+        '      var colCode = bhCols[i];',
+        '      if (data[colCode] !== undefined) {',
+        '        var cellRange = sheet.getRange(nextRow, 60 + i);',
+        '        if (!subtotalCols[colCode]) cellRange.setNumberFormat("@");',
+        '        cellRange.setValue(data[colCode]);',
+        '      }',
+        '    }',
+        '    return ContentService.createTextOutput(JSON.stringify({ status: "success", row: nextRow })).setMimeType(ContentService.MimeType.JSON);',
+        '  } catch (err) {',
+        '    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() })).setMimeType(ContentService.MimeType.JSON);',
+        '  } finally {',
+        '    lock.releaseLock();',
+        '  }',
+        '}'
+      ].join('\n');
 
-    var lastCol = Math.max(sheet.getLastColumn(), 74);
-    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-    var nextRow = sheet.getLastRow() + 1;
-
-    var estDateColIndex = -1;
-    var taxIdColIndex = -1;
-    var rowValues = headers.map(function(h, idx) {
-      var key = String(h || '').trim();
-      if (!key) return '';
-      if (key === '設立日期' || key === '核准設立日期') {
-        estDateColIndex = idx + 1;
-      }
-      if (key === '統一編號' || key === '營利事業統一編號') {
-        taxIdColIndex = idx + 1;
-      }
-      return data[key] !== undefined ? data[key] : '';
-    });
-    sheet.getRange(nextRow, 1, 1, rowValues.length).setValues([rowValues]);
-
-    // 強制確保「統一編號」以純文字 '@' 寫入（保留開頭 00，不被試算表省略）
-    var taxIdStr = data['統一編號'] !== undefined ? String(data['統一編號']) : '';
-    if (taxIdStr !== '' && taxIdColIndex > 0) {
-      sheet.getRange(nextRow, taxIdColIndex).setNumberFormat('@').setValue(taxIdStr);
-    }
-
-    // 強制確保「設立日期」與 AM 欄 (第39欄) 寫入一模一樣的純文字 '@'
-    var estDateStr = data['設立日期'] !== undefined && data['設立日期'] !== '' ? String(data['設立日期']) : (data['AM'] !== undefined ? String(data['AM']) : '');
-    if (estDateStr !== '') {
-      if (estDateColIndex > 0) {
-        sheet.getRange(nextRow, estDateColIndex).setNumberFormat('@').setValue(estDateStr);
-      }
-      sheet.getRange(nextRow, 39).setNumberFormat('@').setValue(estDateStr);
-    }
-
-    // 強制確保 BH~BV 欄 (第60~74欄) 精準對應三組明細與小計
-    var bhCols = ['BH','BI','BJ','BK','BL','BM','BN','BO','BP','BQ','BR','BS','BT','BU','BV'];
-    var subtotalCols = { BL: true, BQ: true, BV: true };
-    for (var i = 0; i < bhCols.length; i++) {
-      var colCode = bhCols[i];
-      if (data[colCode] !== undefined) {
-        var cellRange = sheet.getRange(nextRow, 60 + i);
-        if (!subtotalCols[colCode]) {
-          cellRange.setNumberFormat('@');
-        }
-        cellRange.setValue(data[colCode]);
-      }
-    }
-
-    return ContentService.createTextOutput(JSON.stringify({ status: 'success', row: nextRow }))
-      .setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
-  } finally {
-    lock.releaseLock();
-  }
-}`;
       const ta = document.createElement('textarea');
       ta.value = scriptCode;
       document.body.appendChild(ta);
