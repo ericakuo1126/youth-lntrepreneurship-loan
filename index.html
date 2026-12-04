@@ -1077,11 +1077,6 @@
         bhToBvOrdered.push(nameStr, qtyStr, priceStr, totalStr, subtotalVal);
       });
 
-      // 明確將「設立日期」同步對應至試算表 AM 欄位（民國年/月/日格式）
-      const rocEstDate = formatRocDate(obj['設立日期'] || '');
-      obj['設立日期'] = rocEstDate;
-      obj['AM'] = rocEstDate;
-
       obj._bhToBvColumns = bhToBvOrdered;
       obj._preserveSheetFormat = true;
       return obj;
