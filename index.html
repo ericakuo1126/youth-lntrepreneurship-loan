@@ -51,11 +51,22 @@
     <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 no-print">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="flex-1">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 text-xs font-bold bg-teal-100 text-teal-800 rounded">AI 視覺 + PDF 辨識</span>
             <h2 class="text-base font-bold text-slate-900">上傳青創貸款申請書 / 計畫書 PDF（支援掃描影像檔）</h2>
+            <button type="button" onclick="toggleApiKeyDrawer()" id="btn-api-key-status" class="px-2 py-0.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded border border-slate-300 transition">
+              ⚙️ 設定 AI 辨識金鑰
+            </button>
           </div>
           <p class="text-xs text-slate-500 mt-1">支援拖放或選取本機 PDF 檔案，系統會自動渲染高解析度頁面並判讀所有欄位、勾選框與三組明細表。</p>
+          <!-- Collapsible API Key Input for GitHub Pages -->
+          <div id="api-key-drawer" class="hidden mt-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <input type="password" id="site-gemini-key" placeholder="貼上您的 Google Gemini API Key (AIzaSy...)" class="flex-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-teal-500 outline-none" />
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="saveSiteGeminiKey()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold rounded transition">儲存啟用</button>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 text-xs border border-slate-300 rounded transition">免費取得金鑰</a>
+            </div>
+          </div>
         </div>
         <label for="pdf-file-input" id="pdf-dropzone" class="flex-1 border-2 border-dashed border-slate-300 hover:border-teal-500 bg-slate-50/70 hover:bg-teal-50/40 rounded-xl p-4 text-center cursor-pointer transition block">
           <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" class="hidden" />
@@ -662,8 +673,56 @@
     }
 
     const STORAGE_KEY = 'youth_startup_loan_dashboard_v1';
+    const SITE_API_KEY_STORAGE = 'youth_startup_loan_site_gemini_key';
     const DEFAULT_GSHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbwD9auc6Ta3jaD6r8f26L9WH0B_bvKdB0CUBI11Q7O-Em0LvP95DpHy8CzCL9_2Fi7wnA/exec';
     const TARGET_GSHEET_URL = 'https://docs.google.com/spreadsheets/d/1JvZn5VPSfQTkM8NBZHU1lMqK-LhnUEM-lUlsB3tSea0/edit?gid=0#gid=0';
+
+    function toggleApiKeyDrawer() {
+      const drawer = document.getElementById('api-key-drawer');
+      if (drawer) drawer.classList.toggle('hidden');
+    }
+
+    function getActiveGeminiKey() {
+      const urlParamKey = new URLSearchParams(window.location.search).get('key');
+      if (urlParamKey && urlParamKey.trim()) {
+        localStorage.setItem(SITE_API_KEY_STORAGE, urlParamKey.trim());
+        return urlParamKey.trim();
+      }
+      const inputVal = document.getElementById('site-gemini-key')?.value?.trim();
+      if (inputVal) return inputVal;
+      return (localStorage.getItem(SITE_API_KEY_STORAGE) || '').trim();
+    }
+
+    function updateApiKeyStatusBadge() {
+      const key = getActiveGeminiKey();
+      const btn = document.getElementById('btn-api-key-status');
+      const inp = document.getElementById('site-gemini-key');
+      if (inp && key && !inp.value) inp.value = key;
+      if (btn) {
+        if (key) {
+          btn.textContent = '✅ AI 視覺辨識已啟用';
+          btn.className = 'px-2 py-0.5 text-xs font-semibold bg-emerald-50 text-emerald-700 rounded border border-emerald-300 transition';
+        } else {
+          btn.textContent = '⚙️ 設定 AI 辨識金鑰（未設定僅用本機比對）';
+          btn.className = 'px-2 py-0.5 text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-800 rounded border border-amber-300 transition';
+        }
+      }
+    }
+
+    function saveSiteGeminiKey() {
+      const inp = document.getElementById('site-gemini-key');
+      if (!inp) return;
+      const val = inp.value.trim();
+      if (val) {
+        localStorage.setItem(SITE_API_KEY_STORAGE, val);
+        showToast('已儲存 Gemini API Key！現在上傳掃描 PDF 將啟用 AI 精準視覺判讀');
+      } else {
+        localStorage.removeItem(SITE_API_KEY_STORAGE);
+        showToast('已清除 API Key');
+      }
+      updateApiKeyStatusBadge();
+      document.getElementById('api-key-drawer')?.classList.add('hidden');
+    }
 
     const ITEM_GROUPS = {
       prep: {
@@ -1193,65 +1252,66 @@
     }
 
     function extractFieldsFromRawText(rawText) {
-      // 去除中文字符間因 PDF/OCR 產生的多餘空白，提升正則比對命中率
+      // 去除中文字符間因 PDF/OCR 產生的多餘空白，並將表格換行正規化以支援跨欄比對
       const compactText = rawText
         .replace(/\r\n/g, '\n')
         .replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5])/g, '$1$2')
         .replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5])/g, '$1$2');
+      const singleLineText = compactText.replace(/\n+/g, ' ');
 
       const rules = [
         // 1. 申請與貸款
-        { key: '營利事業名稱', regex: /(?:營利事業名稱|事業名稱|申請人名稱|公司名稱|行號名稱)[：:\s]*([^\n\r\s]{2,40})/ },
-        { key: '統一編號', regex: /(?:統一編號|營利事業統一編號|統編)[：:\s]*(\d{8})/ },
-        { key: '申貸銀行', regex: /(?:申貸銀行|承貸銀行|送件銀行|往來銀行|貸款銀行)[：:\s]*([^\n\r\s]{2,30})/ },
-        { key: '申請貸款額度(元)', regex: /(?:申請貸款額度|申貸金額|申請金額)[^\d\n]{0,12}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '申請貸款年限(年)', regex: /(?:申請貸款年限|貸款年限|貸款期間)[：:\s]*(\d{1,2})\s*年?/ },
-        { key: '本金寬限期(年)', regex: /(?:本金寬限期|寬限期)[：:\s]*(\d{1,2})\s*年?/ },
-        { key: '創業準備金(元)', regex: /(?:創業準備金)[^\d\n]{0,12}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '購置廠房、營業場所、機器、設備金額(元)', regex: /(?:購置廠房[、,．]?營業場所[、,．]?機器[、,．]?設備|購置設備|機器設備)[^\d\n]{0,15}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '營運週轉金額(元)', regex: /(?:營運週轉金|週轉金)[^\d\n]{0,12}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '通訊地址（通知書寄送）', regex: /(?:通訊地址|通知書寄送地址|聯絡地址)[（(][^）)]*[）)]?[：:\s]*([^\n\r]{6,65})/ },
+        { key: '營利事業名稱', regex: /(?:營利事業名稱|事業名稱|申請人名稱|公司名稱|行號名稱)[：:\s|｜]*([^\n\r\s|｜]{2,40})/ },
+        { key: '統一編號', regex: /(?:統一編號|營利事業統一編號|統編)[：:\s|｜]*(\d{8})/ },
+        { key: '申貸銀行', regex: /(?:申貸銀行|承貸銀行|送件銀行|往來銀行|貸款銀行)[：:\s|｜]*([^\n\r\s|｜]{2,30})/ },
+        { key: '申請貸款額度(元)', regex: /(?:申請貸款額度|申貸金額|申請金額)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '申請貸款年限(年)', regex: /(?:申請貸款年限|貸款年限|貸款期間)[：:\s|｜]*(\d{1,2})\s*年?/ },
+        { key: '本金寬限期(年)', regex: /(?:本金寬限期|寬限期)[：:\s|｜]*(\d{1,2})\s*年?/ },
+        { key: '創業準備金(元)', regex: /(?:創業準備金)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '購置廠房、營業場所、機器、設備金額(元)', regex: /(?:購置廠房[、,．]?營業場所[、,．]?機器[、,．]?設備|購置設備|機器設備)[^\d\n]{0,20}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '營運週轉金額(元)', regex: /(?:營運週轉金|週轉金)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '通訊地址（通知書寄送）', regex: /(?:通訊地址|通知書寄送地址|聯絡地址)[（(][^）)]*[）)]?[：:\s|｜]*([^\n\r|｜]{6,65})/ },
 
         // 2. 代表人與聯絡人
-        { key: '代表人姓名', regex: /(?:代表人姓名|負責人姓名|代表人|負責人)[：:\s]*([^\n\r\s]{2,10})/ },
-        { key: '身分證字號', regex: /(?:身分證字號|身份證字號|身分證統一編號|國民身分證)[：:\s]*([A-Z][1289]\d{8})/i },
-        { key: '出生日期', regex: /(?:出生日期|出生年月日|生日)[：:\s]*((?:民國\s*)?\d{2,4}\s*[年\/\-\.]\s*\d{1,2}\s*[月\/\-\.]\s*\d{1,2}\s*日?)/ },
-        { key: '住家電話', regex: /(?:住家電話|戶籍電話|住宅電話)[：:\s]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
-        { key: '手機號碼', regex: /(?:手機號碼|行動電話|手機|聯絡手機)[：:\s]*(09\d{2}[-\s]?\d{3}[-\s]?\d{3})/ },
+        { key: '代表人姓名', regex: /(?:代表人姓名|負責人姓名|代表人|負責人)[：:\s|｜]*([^\n\r\s|｜]{2,10})/ },
+        { key: '身分證字號', regex: /(?:身分證字號|身份證字號|身分證統一編號|國民身分證)[：:\s|｜]*([A-Z][1289]\d{8})/i },
+        { key: '出生日期', regex: /(?:出生日期|出生年月日|生日)[：:\s|｜]*((?:民國\s*)?\d{2,4}\s*[年\/\-\.]\s*\d{1,2}\s*[月\/\-\.]\s*\d{1,2}\s*日?)/ },
+        { key: '住家電話', regex: /(?:住家電話|戶籍電話|住宅電話)[：:\s|｜]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
+        { key: '手機號碼', regex: /(?:手機號碼|行動電話|手機|聯絡手機)[：:\s|｜]*(09\d{2}[-\s]?\d{3}[-\s]?\d{3})/ },
         { key: '電子信箱', regex: /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/ },
-        { key: '戶籍地址', regex: /(?:戶籍地址)[：:\s]*([^\n\r]{6,65})/ },
-        { key: '配偶姓名', regex: /(?:配偶姓名|配偶)[：:\s]*([^\n\r\s]{2,10})/ },
+        { key: '戶籍地址', regex: /(?:戶籍地址)[：:\s|｜]*([^\n\r|｜]{6,65})/ },
+        { key: '配偶姓名', regex: /(?:配偶姓名|配偶)[：:\s|｜]*([^\n\r\s|｜]{2,10})/ },
         { key: '配偶-身份證字號', regex: /(?:配偶[^\n]{0,8}(?:身分證|身份證)[^\w]{0,4})([A-Z][1289]\d{8})/i },
-        { key: '子女數', regex: /(?:子女數|子女人數)[：:\s]*(\d{1,2})/ },
-        { key: '次要聯絡人姓名', regex: /(?:次要聯絡人姓名|次要聯絡人|緊急聯絡人|聯絡人姓名)[：:\s]*([^\n\r\s]{2,10})/ },
-        { key: '次要聯絡人聯絡電話', regex: /(?:次要聯絡人聯絡電話|次要聯絡人電話|緊急聯絡人電話|聯絡人電話)[：:\s]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
+        { key: '子女數', regex: /(?:子女數|子女人數)[：:\s|｜]*(\d{1,2})/ },
+        { key: '次要聯絡人姓名', regex: /(?:次要聯絡人姓名|次要聯絡人|緊急聯絡人|聯絡人姓名)[：:\s|｜]*([^\n\r\s|｜]{2,10})/ },
+        { key: '次要聯絡人聯絡電話', regex: /(?:次要聯絡人聯絡電話|次要聯絡人電話|緊急聯絡人電話|聯絡人電話)[：:\s|｜]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
 
         // 3. 事業資料
-        { key: '設立日期', regex: /(?:設立日期|核准設立日期|登記日期)[：:\s]*((?:民國\s*)?\d{2,4}\s*[年\/\-\.]\s*\d{1,2}\s*[月\/\-\.]\s*\d{1,2}\s*日?)/ },
-        { key: '登記資本額', regex: /(?:登記資本額|資本總額|實收資本額|資本額)[^\d\n]{0,12}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '加盟總部名稱', regex: /(?:加盟總部名稱|加盟品牌|總部名稱)[：:\s]*([^\n\r\s]{2,30})/ },
-        { key: '現有員工人數(不含代表人)', regex: /(?:現有員工人數|員工人數)[（(][^）)]*[）)]?[：:\s]*(\d{1,4})/ },
-        { key: '工商登記地址', regex: /(?:工商登記地址|公司登記地址|商業登記地址|登記地址)[：:\s]*([^\n\r]{6,65})/ },
-        { key: '工商登記電話', regex: /(?:工商登記電話|登記電話|公司電話)[：:\s]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
-        { key: '實際營運地址', regex: /(?:實際營運地址|營業地址|營運地址)[：:\s]*([^\n\r]{6,65})/ },
-        { key: '實際營運電話', regex: /(?:實際營運電話|營業電話|營運電話)[：:\s]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
-        { key: '工廠或其他地址', regex: /(?:工廠或其他地址|工廠地址)[：:\s]*([^\n\r]{4,65})/ },
-        { key: '工廠或其他電話', regex: /(?:工廠或其他電話|工廠電話)[：:\s]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
-        { key: '主要行業別', regex: /(?:主要行業別|行業別|所營事業)[：:\s]*([^\n\r]{2,35})/ },
-        { key: '主要產品或服務', regex: /(?:主要產品或服務|主要產品|營業項目)[：:\s]*([^\n\r]{2,60})/ },
+        { key: '設立日期', regex: /(?:設立日期|核准設立日期|登記日期)[：:\s|｜]*((?:民國\s*)?\d{2,4}\s*[年\/\-\.]\s*\d{1,2}\s*[月\/\-\.]\s*\d{1,2}\s*日?)/ },
+        { key: '登記資本額', regex: /(?:登記資本額|資本總額|實收資本額|資本額)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '加盟總部名稱', regex: /(?:加盟總部名稱|加盟品牌|總部名稱)[：:\s|｜]*([^\n\r\s|｜]{2,30})/ },
+        { key: '現有員工人數(不含代表人)', regex: /(?:現有員工人數|員工人數)[（(][^）)]*[）)]?[：:\s|｜]*(\d{1,4})/ },
+        { key: '工商登記地址', regex: /(?:工商登記地址|公司登記地址|商業登記地址|登記地址)[：:\s|｜]*([^\n\r|｜]{6,65})/ },
+        { key: '工商登記電話', regex: /(?:工商登記電話|登記電話|公司電話)[：:\s|｜]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
+        { key: '實際營運地址', regex: /(?:實際營運地址|營業地址|營運地址)[：:\s|｜]*([^\n\r|｜]{6,65})/ },
+        { key: '實際營運電話', regex: /(?:實際營運電話|營業電話|營運電話)[：:\s|｜]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
+        { key: '工廠或其他地址', regex: /(?:工廠或其他地址|工廠地址)[：:\s|｜]*([^\n\r|｜]{4,65})/ },
+        { key: '工廠或其他電話', regex: /(?:工廠或其他電話|工廠電話)[：:\s|｜]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
+        { key: '主要行業別', regex: /(?:主要行業別|行業別|所營事業)[：:\s|｜]*([^\n\r|｜]{2,35})/ },
+        { key: '主要產品或服務', regex: /(?:主要產品或服務|主要產品|營業項目)[：:\s|｜]*([^\n\r|｜]{2,60})/ },
 
         // 4. 資金與貸款用途
-        { key: '本計畫資金總額', regex: /(?:本計畫資金總額|計畫資金總額|資金總額)[^\d\n]{0,12}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '自備金額', regex: /(?:自備金額|自有資金|自備款)[^\d\n]{0,12}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '親友借款金額', regex: /(?:親友借款金額|親友借款)[^\d\n]{0,12}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '已向銀行借款金額', regex: /(?:已向銀行借款金額|已向銀行借款|銀行借款)[^\d\n]{0,12}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '本次申請青創貸款金額', regex: /(?:本次申請青創貸款金額|本次申請金額|申請青創貸款)[^\d\n]{0,12}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '本次貸款具體用途說明', regex: /(?:本次貸款具體用途說明|具體用途說明|貸款用途說明)[：:\s]*([^\n\r]{4,120})/ }
+        { key: '本計畫資金總額', regex: /(?:本計畫資金總額|計畫資金總額|資金總額)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '自備金額', regex: /(?:自備金額|自有資金|自備款)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '親友借款金額', regex: /(?:親友借款金額|親友借款)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '已向銀行借款金額', regex: /(?:已向銀行借款金額|已向銀行借款|銀行借款)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '本次申請青創貸款金額', regex: /(?:本次申請青創貸款金額|本次申請金額|申請青創貸款)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '本次貸款具體用途說明', regex: /(?:本次貸款具體用途說明|具體用途說明|貸款用途說明)[：:\s|｜]*([^\n\r]{4,120})/ }
       ];
 
       let filled = 0;
       rules.forEach(rule => {
-        const m = compactText.match(rule.regex);
+        const m = compactText.match(rule.regex) || singleLineText.match(rule.regex);
         if (m && m[1]) {
           const el = document.querySelector(`.track-field[name="${rule.key}"]`);
           if (el) {
@@ -1489,14 +1549,14 @@
                 ocrCombined += `【第 ${i + 1} 頁 OCR 辨識】\n${ocrRes.data.text}\n\n`;
               }
             }
-            finalText = ocrCombined.trim();
-          }
+        const apiKey = getActiveGeminiKey();
+        const modelName = apiKey ? 'gemini-2.5-flash' : 'gemini-2.5-flash-preview-09-2025';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-          const localMatchedCount = extractFieldsFromRawText(finalText);
-          recalculateAndSave();
-
+        const response = await fetch(apiUrl, {
+// ... existing code ... -->
           document.getElementById('pdf-status-text').textContent = `已完成本機辨識：${file.name}（共 ${totalPages} 頁）`;
-          document.getElementById('pdf-summary-badge').textContent = `本機辨識完成：自動帶入 ${localMatchedCount} 個基本欄位（已產生掃描縮圖與辨識文字供核對）`;
+          document.getElementById('pdf-summary-badge').textContent = `本機辨識完成：自動帶入 ${localMatchedCount} 個基本欄位（建議點上方「⚙️ 設定 AI 辨識金鑰」以啟用掃描表格 AI 全自動判讀）`;
           document.getElementById('pdf-raw-text').value = finalText || '已完成頁面渲染，請開啟「顯示 / 隱藏掃描頁縮圖」對照填寫。';
           document.getElementById('pdf-raw-text').classList.remove('hidden');
           resultPanel.classList.remove('hidden');
@@ -1746,6 +1806,7 @@
     });
 
     // Initialize on load
+    updateApiKeyStatusBadge();
     setupPdfUpload();
     loadSavedData();
   </script>
