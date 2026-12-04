@@ -1137,6 +1137,11 @@
         bhToBvOrdered.push(nameStr, qtyStr, priceStr, totalStr, subtotalVal);
       });
 
+      // 明確將「設立日期」同步對應至試算表 AM 欄位（民國年/月/日格式）
+      const rocEstDate = formatRocDate(obj['設立日期'] || '');
+      obj['設立日期'] = rocEstDate;
+      obj['AM'] = rocEstDate;
+
       obj._bhToBvColumns = bhToBvOrdered;
       obj._preserveSheetFormat = true;
       return obj;
@@ -1252,61 +1257,65 @@
     }
 
     function extractFieldsFromRawText(rawText) {
-      // 去除中文字符間因 PDF/OCR 產生的多餘空白，並將表格換行正規化以支援跨欄比對
+      // 去除中文字符間因 PDF/OCR 產生的多餘空白，並將表格換行正規化
       const compactText = rawText
         .replace(/\r\n/g, '\n')
         .replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5])/g, '$1$2')
         .replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5])/g, '$1$2');
       const singleLineText = compactText.replace(/\n+/g, ' ');
 
+      // 申請書常見相鄰表頭黑名單，避免表格跨欄時誤抓隔壁欄位標題
+      const HEADER_STOP_WORDS = /^(?:申請類別|統一編號|申貸銀行|申貸情形|申請貸款|貸款年限|寬限期|創業準備|購置廠房|營運週轉|通訊地址|代表人|負責人|身分證|身份證|出生日期|性別|住家電話|手機號碼|電子信箱|教育程度|婚姻狀況|戶籍地址|配偶|子女數|次要聯絡|設立日期|登記資本|加盟事業|經營型態|員工人數|工商登記|實際營運|工廠|主要行業|主要產品|本計畫|自備金額|親友借款|已向銀行|本次申請|具體用途|空白|無|同上)$/;
+      const STOP_LOOKAHEAD = '(?=\\s*(?:申請類別|統一編號|申貸銀行|申貸情形|申請貸款|貸款年限|寬限期|創業準備|購置廠房|營運週轉|通訊地址|代表人|負責人|身分證|身份證|出生日期|性別|住家電話|手機號碼|電子信箱|教育程度|婚姻狀況|戶籍地址|配偶|子女數|次要聯絡|設立日期|登記資本|加盟事業|經營型態|員工人數|工商登記|實際營運|工廠|主要行業|主要產品|本計畫|自備金額|親友借款|已向銀行|本次申請|具體用途|[|｜\\n\\r]|$))';
+
       const rules = [
         // 1. 申請與貸款
-        { key: '營利事業名稱', regex: /(?:營利事業名稱|事業名稱|申請人名稱|公司名稱|行號名稱)[：:\s|｜]*([^\n\r\s|｜]{2,40})/ },
+        { key: '營利事業名稱', regex: new RegExp(`(?:營利事業名稱|事業名稱|公司名稱|行號名稱)[：:\\s|｜]+([^\\n\\r|｜]{2,35}?)${STOP_LOOKAHEAD}`) },
         { key: '統一編號', regex: /(?:統一編號|營利事業統一編號|統編)[：:\s|｜]*(\d{8})/ },
-        { key: '申貸銀行', regex: /(?:申貸銀行|承貸銀行|送件銀行|往來銀行|貸款銀行)[：:\s|｜]*([^\n\r\s|｜]{2,30})/ },
-        { key: '申請貸款額度(元)', regex: /(?:申請貸款額度|申貸金額|申請金額)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '申貸銀行', regex: new RegExp(`(?:申貸銀行|承貸銀行|送件銀行|往來銀行|貸款銀行)[：:\\s|｜]+([^\\n\\r|｜]{2,25}?)${STOP_LOOKAHEAD}`) },
+        { key: '申請貸款額度(元)', regex: /(?:申請貸款額度|申貸金額|申請金額)[^\d\n]{0,16}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
         { key: '申請貸款年限(年)', regex: /(?:申請貸款年限|貸款年限|貸款期間)[：:\s|｜]*(\d{1,2})\s*年?/ },
         { key: '本金寬限期(年)', regex: /(?:本金寬限期|寬限期)[：:\s|｜]*(\d{1,2})\s*年?/ },
-        { key: '創業準備金(元)', regex: /(?:創業準備金)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '購置廠房、營業場所、機器、設備金額(元)', regex: /(?:購置廠房[、,．]?營業場所[、,．]?機器[、,．]?設備|購置設備|機器設備)[^\d\n]{0,20}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '營運週轉金額(元)', regex: /(?:營運週轉金|週轉金)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '通訊地址（通知書寄送）', regex: /(?:通訊地址|通知書寄送地址|聯絡地址)[（(][^）)]*[）)]?[：:\s|｜]*([^\n\r|｜]{6,65})/ },
+        { key: '創業準備金(元)', regex: /(?:創業準備金)[^\d\n]{0,16}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '購置廠房、營業場所、機器、設備金額(元)', regex: /(?:購置廠房[、,．]?營業場所[、,．]?機器[、,．]?設備|購置設備|機器設備)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '營運週轉金額(元)', regex: /(?:營運週轉金|週轉金)[^\d\n]{0,16}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '通訊地址（通知書寄送）', regex: new RegExp(`(?:通訊地址|通知書寄送地址|聯絡地址)[（(][^）)]*[）)]?[：:\\s|｜]+([^\\n\\r|｜]{6,60}?)${STOP_LOOKAHEAD}`) },
 
         // 2. 代表人與聯絡人
-        { key: '代表人姓名', regex: /(?:代表人姓名|負責人姓名|代表人|負責人)[：:\s|｜]*([^\n\r\s|｜]{2,10})/ },
+        { key: '代表人姓名', regex: new RegExp(`(?:代表人姓名|負責人姓名|代表人|負責人)[：:\\s|｜]+([\\u4e00-\\u9fa5]{2,5})${STOP_LOOKAHEAD}`) },
         { key: '身分證字號', regex: /(?:身分證字號|身份證字號|身分證統一編號|國民身分證)[：:\s|｜]*([A-Z][1289]\d{8})/i },
         { key: '出生日期', regex: /(?:出生日期|出生年月日|生日)[：:\s|｜]*((?:民國\s*)?\d{2,4}\s*[年\/\-\.]\s*\d{1,2}\s*[月\/\-\.]\s*\d{1,2}\s*日?)/ },
         { key: '住家電話', regex: /(?:住家電話|戶籍電話|住宅電話)[：:\s|｜]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
         { key: '手機號碼', regex: /(?:手機號碼|行動電話|手機|聯絡手機)[：:\s|｜]*(09\d{2}[-\s]?\d{3}[-\s]?\d{3})/ },
         { key: '電子信箱', regex: /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/ },
-        { key: '戶籍地址', regex: /(?:戶籍地址)[：:\s|｜]*([^\n\r|｜]{6,65})/ },
-        { key: '配偶姓名', regex: /(?:配偶姓名|配偶)[：:\s|｜]*([^\n\r\s|｜]{2,10})/ },
+        { key: '戶籍地址', regex: new RegExp(`(?:戶籍地址)[：:\\s|｜]+([^\\n\\r|｜]{6,60}?)${STOP_LOOKAHEAD}`) },
+        { key: '配偶姓名', regex: new RegExp(`(?:配偶姓名|配偶)[：:\\s|｜]+([\\u4e00-\\u9fa5]{2,5})${STOP_LOOKAHEAD}`) },
         { key: '配偶-身份證字號', regex: /(?:配偶[^\n]{0,8}(?:身分證|身份證)[^\w]{0,4})([A-Z][1289]\d{8})/i },
         { key: '子女數', regex: /(?:子女數|子女人數)[：:\s|｜]*(\d{1,2})/ },
-        { key: '次要聯絡人姓名', regex: /(?:次要聯絡人姓名|次要聯絡人|緊急聯絡人|聯絡人姓名)[：:\s|｜]*([^\n\r\s|｜]{2,10})/ },
+        { key: '次要聯絡人姓名', regex: new RegExp(`(?:次要聯絡人姓名|次要聯絡人|緊急聯絡人|聯絡人姓名)[：:\\s|｜]+([\\u4e00-\\u9fa5]{2,5})${STOP_LOOKAHEAD}`) },
         { key: '次要聯絡人聯絡電話', regex: /(?:次要聯絡人聯絡電話|次要聯絡人電話|緊急聯絡人電話|聯絡人電話)[：:\s|｜]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
 
         // 3. 事業資料
         { key: '設立日期', regex: /(?:設立日期|核准設立日期|登記日期)[：:\s|｜]*((?:民國\s*)?\d{2,4}\s*[年\/\-\.]\s*\d{1,2}\s*[月\/\-\.]\s*\d{1,2}\s*日?)/ },
-        { key: '登記資本額', regex: /(?:登記資本額|資本總額|實收資本額|資本額)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '加盟總部名稱', regex: /(?:加盟總部名稱|加盟品牌|總部名稱)[：:\s|｜]*([^\n\r\s|｜]{2,30})/ },
+        { key: '登記資本額', regex: /(?:登記資本額|資本總額|實收資本額|資本額)[^\d\n]{0,16}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '加盟總部名稱', regex: new RegExp(`(?:加盟總部名稱|加盟品牌|總部名稱)[：:\\s|｜]+([^\\n\\r|｜]{2,25}?)${STOP_LOOKAHEAD}`) },
         { key: '現有員工人數(不含代表人)', regex: /(?:現有員工人數|員工人數)[（(][^）)]*[）)]?[：:\s|｜]*(\d{1,4})/ },
-        { key: '工商登記地址', regex: /(?:工商登記地址|公司登記地址|商業登記地址|登記地址)[：:\s|｜]*([^\n\r|｜]{6,65})/ },
+        { key: '工商登記地址', regex: new RegExp(`(?:工商登記地址|公司登記地址|商業登記地址|登記地址)[：:\\s|｜]+([^\\n\\r|｜]{6,60}?)${STOP_LOOKAHEAD}`) },
         { key: '工商登記電話', regex: /(?:工商登記電話|登記電話|公司電話)[：:\s|｜]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
-        { key: '實際營運地址', regex: /(?:實際營運地址|營業地址|營運地址)[：:\s|｜]*([^\n\r|｜]{6,65})/ },
+        { key: '實際營運地址', regex: new RegExp(`(?:實際營運地址|營業地址|營運地址)[：:\\s|｜]+([^\\n\\r|｜]{6,60}?)${STOP_LOOKAHEAD}`) },
         { key: '實際營運電話', regex: /(?:實際營運電話|營業電話|營運電話)[：:\s|｜]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
-        { key: '工廠或其他地址', regex: /(?:工廠或其他地址|工廠地址)[：:\s|｜]*([^\n\r|｜]{4,65})/ },
+        { key: '工廠或其他地址', regex: new RegExp(`(?:工廠或其他地址|工廠地址)[：:\\s|｜]+([^\\n\\r|｜]{4,60}?)${STOP_LOOKAHEAD}`) },
         { key: '工廠或其他電話', regex: /(?:工廠或其他電話|工廠電話)[：:\s|｜]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
-        { key: '主要行業別', regex: /(?:主要行業別|行業別|所營事業)[：:\s|｜]*([^\n\r|｜]{2,35})/ },
-        { key: '主要產品或服務', regex: /(?:主要產品或服務|主要產品|營業項目)[：:\s|｜]*([^\n\r|｜]{2,60})/ },
+        { key: '主要行業別', regex: new RegExp(`(?:主要行業別|行業別|所營事業)[：:\\s|｜]+([^\\n\\r|｜]{2,30}?)${STOP_LOOKAHEAD}`) },
+        { key: '主要產品或服務', regex: new RegExp(`(?:主要產品或服務|主要產品|營業項目)[：:\\s|｜]+([^\\n\\r|｜]{2,55}?)${STOP_LOOKAHEAD}`) },
 
         // 4. 資金與貸款用途
-        { key: '本計畫資金總額', regex: /(?:本計畫資金總額|計畫資金總額|資金總額)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '自備金額', regex: /(?:自備金額|自有資金|自備款)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '親友借款金額', regex: /(?:親友借款金額|親友借款)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '已向銀行借款金額', regex: /(?:已向銀行借款金額|已向銀行借款|銀行借款)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '本次申請青創貸款金額', regex: /(?:本次申請青創貸款金額|本次申請金額|申請青創貸款)[^\d\n]{0,18}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
-        { key: '本次貸款具體用途說明', regex: /(?:本次貸款具體用途說明|具體用途說明|貸款用途說明)[：:\s|｜]*([^\n\r]{4,120})/ }
+        { key: '本計畫資金總額', regex: /(?:本計畫資金總額|計畫資金總額|資金總額)[^\d\n]{0,16}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '自備金額', regex: /(?:自備金額|自有資金|自備款)[^\d\n]{0,16}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '親友借款金額', regex: /(?:親友借款金額|親友借款)[^\d\n]{0,16}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '已向銀行借款金額', regex: /(?:已向銀行借款金額|已向銀行借款|銀行借款)[^\d\n]{0,16}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '本次申請青創貸款金額', regex: /(?:本次申請青創貸款金額|本次申請金額|申請青創貸款)[^\d\n]{0,16}([\d,]+(?:\.\d+)?)\s*(萬元|元)?/ },
+        { key: '本次貸款具體用途說明', regex: new RegExp(`(?:本次貸款具體用途說明|具體用途說明|貸款用途說明)[：:\\s|｜]+([^\\n\\r]{4,120}?)${STOP_LOOKAHEAD}`) }
       ];
 
       let filled = 0;
@@ -1316,6 +1325,7 @@
           const el = document.querySelector(`.track-field[name="${rule.key}"]`);
           if (el) {
             let val = m[1].trim();
+            if (HEADER_STOP_WORDS.test(val)) return;
             if (MONEY_FIELD_NAMES.includes(rule.key)) {
               let num = parseNumber(val);
               if (m[2] === '萬元') num = num * 10000;
@@ -1325,7 +1335,7 @@
             } else if (ROC_DATE_FIELD_NAMES.includes(rule.key)) {
               val = formatRocDate(val);
             }
-            if (val && val !== '無' && val !== '同上') {
+            if (val && !HEADER_STOP_WORDS.test(val)) {
               el.value = val;
               filled++;
             }
@@ -1444,17 +1454,17 @@
           const textContent = await page.getTextContent();
           const pageText = textContent.items.map(it => it.str).join(' ');
           if (pageText.trim()) {
-            embeddedTextAll += `【第 ${pageNum} 頁】\n${pageText}\n\n`;
+            embeddedTextAll += `【第 ${pageNum} 頁文字層參考】\n${pageText}\n\n`;
           }
 
-          const viewport = page.getViewport({ scale: 2.0 });
+          const viewport = page.getViewport({ scale: 2.5 });
           const canvas = document.createElement('canvas');
           const ctx = canvas.getContext('2d');
           canvas.width = viewport.width;
           canvas.height = viewport.height;
           await page.render({ canvasContext: ctx, viewport }).promise;
 
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
           pageDataUrls.push(dataUrl);
           pageImagesBase64.push(dataUrl.split(',')[1]);
 
@@ -1474,7 +1484,11 @@
         bar.style.width = '60%';
 
         const fieldKeys = Array.from(document.querySelectorAll('.track-field')).map(el => el.name);
-        const promptText = `你是一個專業的台灣「青年創業及啟動金貸款」申請書與計畫書 OCR 視覺文件解析專家。請仔細檢視這份掃描影像 PDF 的每一頁（包含印刷文字、手寫文字、表格及方框打勾 ☑ 選項），並嚴格依照以下 JSON 結構回傳辨識結果（只輸出純 JSON，不要加 markdown 標記）：
+        const embeddedRefSection = embeddedTextAll.trim()
+          ? `\n\n【PDF 內嵌文字層交叉核對參考（若頁面為文字型 PDF，請務必以此精確字元核對統編、身分證、日期與金額，並結合頁面影像判斷表格歸屬與勾選框 ☑）】\n${embeddedTextAll.slice(0, 18000)}`
+          : '';
+
+        const promptText = `你是一個專業的台灣「青年創業及啟動金貸款」申請書與計畫書 OCR 視覺文件解析專家。請仔細檢視這份 PDF 的每一頁高解析度影像（包含印刷文字、手寫文字、表格及方框打勾 ☑ 選項），並嚴格依照以下 JSON 結構回傳辨識結果（只輸出純 JSON，不要加 markdown 標記）：
 
 {
   "fields": {
@@ -1507,7 +1521,7 @@
 - prepItems：創業準備金明細（包含 itemName 項目名稱、qty 數量純數字、unitPrice 單價無逗號純數字、totalPrice 總價無逗號純數字）
 - equipItems：購置廠房、營業場所、機器、設備項目明細
 - workingItems：營運週轉金項目明細
-（注意：明細表的 qty、unitPrice、totalPrice 請輸出無千分位純數字，例如 20、50000、1000000；若文件中僅有數量與單價，請自動乘算填入 totalPrice。）`;
+（注意：明細表的 qty、unitPrice、totalPrice 請輸出無千分位純數字，例如 20、50000、1000000；若文件中僅有數量與單價，請自動乘算填入 totalPrice。）${embeddedRefSection}`;
 
         const visionParts = [{ text: promptText }];
         pageImagesBase64.forEach(b64 => {
@@ -1520,23 +1534,48 @@
         });
 
         const apiKey = getActiveGeminiKey();
-        const modelName = apiKey ? 'gemini-2.5-flash' : 'gemini-2.5-flash-preview-09-2025';
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const candidateModels = apiKey
+          ? ['gemini-3-flash-preview', 'gemini-2.5-flash']
+          : ['gemini-2.5-flash-preview-09-2025'];
 
-        const response = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: visionParts }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature: 0.1
-            }
-          })
-        });
+        let response = null;
+        let usedModel = candidateModels[0];
+        let lastApiErrorText = '';
 
-        if (!response.ok) {
-          // 公開網站或未設定 API Key 時自動切換為本機 PDF 文字層 + 繁體中文影像 OCR 辨識
+        for (const mName of candidateModels) {
+          usedModel = mName;
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${mName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: visionParts }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.1
+              }
+            })
+          });
+          if (res.ok) {
+            response = res;
+            break;
+          } else {
+            lastApiErrorText = await res.text().catch(() => '');
+            console.warn(`Model ${mName} failed (${res.status}):`, lastApiErrorText);
+          }
+        }
+
+        if (!response || !response.ok) {
+          if (apiKey) {
+            let errDetail = '請確認 Gemini API Key 是否有效或額度是否足夠';
+            try {
+              const parsedErr = JSON.parse(lastApiErrorText);
+              if (parsedErr?.error?.message) errDetail = parsedErr.error.message;
+            } catch (_) {}
+            throw new Error(`AI 視覺模型呼叫失敗：${errDetail}`);
+          }
+
+          // 未設定 API Key 時自動切換為本機 PDF 文字層 + 繁體中文影像 OCR 辨識
           let finalText = embeddedTextAll.trim();
           if (finalText.length < 30 && window.Tesseract) {
             stepText.textContent = '正在啟動瀏覽器端繁體中文影像 OCR 辨識掃描頁面...';
@@ -1571,7 +1610,8 @@
         }
 
         const resultJson = await response.json();
-        const rawText = resultJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        let rawText = resultJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        rawText = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
         const aiData = JSON.parse(rawText);
 
         pctText.textContent = '95%';
@@ -1625,45 +1665,15 @@
         recalculateAndSave();
 
         const totalParsedRows = parsedPrep.length + parsedEquip.length + parsedWorking.length;
-        document.getElementById('pdf-status-text').textContent = `已成功辨識：${file.name}（共 ${totalPages} 頁）`;
-        document.getElementById('pdf-summary-badge').textContent = `辨識完成：自動帶入 ${filledCount} 個基本欄位、${totalParsedRows} 筆明細項目`;
+        document.getElementById('pdf-status-text').textContent = `已成功辨識（${usedModel}）：${file.name}（共 ${totalPages} 頁）`;
+        document.getElementById('pdf-summary-badge').textContent = `AI 視覺辨識完成（${usedModel}）：自動帶入 ${filledCount} 個基本欄位、${totalParsedRows} 筆明細項目`;
         document.getElementById('pdf-raw-text').value = aiData.auditNotes || '辨識完成，請逐一核對金額與勾選欄位。';
         document.getElementById('pdf-raw-text').classList.remove('hidden');
         resultPanel.classList.remove('hidden');
 
         pctText.textContent = '100%';
         bar.style.width = '100%';
-        showToast(`PDF 掃描判讀完成！已自動填入 ${filledCount} 個欄位與 ${totalParsedRows} 筆明細`);
-      } catch (err) {
-        console.error(err);
-        showToast(`PDF 辨識失敗：${err.message}`, true);
-      } finally {
-        setTimeout(() => progressWrap.classList.add('hidden'), 1200);
-      }
-    }
-
-    // Clear & LocalStorage Persistence
-    function requestClearAllData() {
-      const modal = document.getElementById('confirm-modal');
-      if (modal) modal.classList.remove('hidden');
-    }
-
-    function closeConfirmModal() {
-      const modal = document.getElementById('confirm-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    function confirmClearAllData() {
-      closeConfirmModal();
-      document.querySelectorAll('.track-field').forEach(el => {
-        el.value = '';
-      });
-      ['prep', 'equip', 'working'].forEach(key => {
-        ITEM_GROUPS[key].rows = [];
-        renderItemRows(key);
-      });
-      localStorage.removeItem(STORAGE_KEY);
-      recalculateAndSave();
+        showToast(`AI 視覺判讀完成！已自動填入 ${filledCount} 個欄位與 ${totalParsedRows} 筆明細`);
       showToast('已清空所有欄位與本機暫存資料');
     }
 
