@@ -624,15 +624,18 @@
         </div>
 
         <!-- SECTION 5: 最下方匯出至 Google 試算表專區 -->
-        <div class="p-6 bg-gradient-to-br from-emerald-50/80 via-teal-50/50 to-slate-50 no-print">
+        <div class="p-6 bg-gradient-to-br from-emerald-50/80 via-teal-50/50 to-slate-50 no-print space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="space-y-1">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2 py-0.5 text-xs font-bold bg-emerald-600 text-white rounded">Google Sheets 同步</span>
                 <h3 class="text-base sm:text-lg font-bold text-slate-900">匯出結果至 Google 試算表</h3>
+                <button type="button" onclick="copyCompatibleAppsScript()" class="px-2.5 py-0.5 text-xs font-medium bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded transition">
+                  📋 複製最新 Apps Script 接收程式
+                </button>
               </div>
               <p class="text-xs text-slate-600">
-                點擊右側「匯出」按鍵，將自動把表單與三組明細資料對應寫入 Google 試算表。
+                點擊右側「匯出」按鍵，將自動把表單與三組明細資料對應寫入 Google 試算表（若試算表未新增列，請點上方複製最新接收程式更新至試算表的 Apps Script）。
               </p>
             </div>
 
@@ -1180,15 +1183,94 @@
         const payload = buildExportObject();
         const jsonStr = JSON.stringify(payload);
 
-        // 透過隱藏 iframe + form POST 傳送至 Google Apps Script，避免瀏覽器 CORS / 302 Redirect 導致 Failed to fetch
-        let hiddenFrame = document.getElementById('gsheet-hidden-iframe');
-        if (!hiddenFrame) {
-          hiddenFrame = document.createElement('iframe');
-          hiddenFrame.id = 'gsheet-hidden-iframe';
-          hiddenFrame.name = 'gsheet-hidden-iframe';
-          hiddenFrame.style.display = 'none';
-          document.body.appendChild(hiddenFrame);
-        }
+        // 1. 使用 fetch + no-cors + text/plain 直接將純 JSON 寫入 e.postData.contents（不觸發 CORS 預檢且不報 Failed to fetch）
+        await fetch(DEFAULT_GSHEET_WEBHOOK_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: jsonStr
+        });
+
+        showToast('資料已送出至 Google 試算表！正在開啟試算表供您核對...');
+        setTimeout(() => {
+          window.open(TARGET_GSHEET_URL, '_blank', 'noopener,noreferrer');
+        }, 700);
+      } catch (err) {
+        showToast(`匯出發生異常：${err.message}`, true);
+      } finally {
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+        }, 800);
+      }
+    }
+
+    function copyCompatibleAppsScript() {
+      const gsCode = `function doGet(e) {
+  return ContentService.createTextOutput('OK - 青創貸款大表接收端運作正常');
+}
+
+function doPost(e) {
+  try {
+    if (!e) return ContentService.createTextOutput('No event data');
+    var data = {};
+    if (e.postData && e.postData.contents) {
+      var raw = e.postData.contents;
+      if (raw.indexOf('payload=') === 0) {
+        raw = decodeURIComponent(raw.substring(8).replace(/\\+/g, ' '));
+      }
+      data = JSON.parse(raw);
+    } else if (e.parameter && e.parameter.payload) {
+      data = JSON.parse(e.parameter.payload);
+    } else if (e.parameter) {
+      data = e.parameter;
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheets()[0];
+    var lastCol = Math.max(sheet.getLastColumn(), 74); // 至少涵蓋到 BV 欄 (第74欄)
+    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    var nextRow = sheet.getLastRow() + 1;
+
+    // 依標題列自動對應填入
+    var rowValues = headers.map(function(h) {
+      var key = String(h || '').trim();
+      if (!key) return '';
+      return data[key] !== undefined ? data[key] : '';
+    });
+    sheet.getRange(nextRow, 1, 1, rowValues.length).setValues([rowValues]);
+
+    // 強制確保 AM 欄 (第39欄) 寫入設立日期（維持文字格式避免變時間）
+    if (data['AM'] !== undefined && data['AM'] !== '') {
+      sheet.getRange(nextRow, 39).setNumberFormat('@').setValue(String(data['AM']));
+    }
+
+    // 強制確保 BH~BV 欄 (第60~74欄) 精準對應三組明細與小計
+    var colLetters = ['BH','BI','BJ','BK','BL','BM','BN','BO','BP','BQ','BR','BS','BT','BU','BV'];
+    for (var i = 0; i < colLetters.length; i++) {
+      var colCode = colLetters[i];
+      if (data[colCode] !== undefined) {
+        sheet.getRange(nextRow, 60 + i).setValue(data[colCode]);
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ status: 'success', row: nextRow }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+      const ta = document.createElement('textarea');
+      ta.value = gsCode;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('已複製最新 Apps Script 程式碼！若試算表仍未寫入，請貼入試算表的 Apps Script 並重新部署「新版本」');
+    }
 
         const form = document.createElement('form');
         form.method = 'POST';
