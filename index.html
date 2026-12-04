@@ -1519,8 +1519,9 @@
           });
         });
 
-        const apiKey = "";
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        const apiKey = getActiveGeminiKey();
+        const modelName = apiKey ? 'gemini-2.5-flash' : 'gemini-2.5-flash-preview-09-2025';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
         const response = await fetch(apiUrl, {
           method: 'POST',
@@ -1535,10 +1536,10 @@
         });
 
         if (!response.ok) {
-          // 公開網站或未注入雲端 API Key 時會回傳 401/403，自動切換為本機 PDF 文字層 + 繁體中文影像 OCR 辨識
+          // 公開網站或未設定 API Key 時自動切換為本機 PDF 文字層 + 繁體中文影像 OCR 辨識
           let finalText = embeddedTextAll.trim();
           if (finalText.length < 30 && window.Tesseract) {
-            stepText.textContent = '正在啟動瀏覽器端繁體中文影像 OCR 辨識掃描頁面（無需雲端金鑰）...';
+            stepText.textContent = '正在啟動瀏覽器端繁體中文影像 OCR 辨識掃描頁面...';
             let ocrCombined = '';
             for (let i = 0; i < pageDataUrls.length; i++) {
               const ocrPct = 65 + Math.round(((i + 1) / pageDataUrls.length) * 30);
@@ -1549,12 +1550,14 @@
                 ocrCombined += `【第 ${i + 1} 頁 OCR 辨識】\n${ocrRes.data.text}\n\n`;
               }
             }
-        const apiKey = getActiveGeminiKey();
-        const modelName = apiKey ? 'gemini-2.5-flash' : 'gemini-2.5-flash-preview-09-2025';
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            if (ocrCombined.trim()) {
+              finalText = ocrCombined.trim();
+            }
+          }
 
-        const response = await fetch(apiUrl, {
-// ... existing code ... -->
+          const localMatchedCount = finalText ? extractFieldsFromRawText(finalText) : 0;
+          recalculateAndSave();
+
           document.getElementById('pdf-status-text').textContent = `已完成本機辨識：${file.name}（共 ${totalPages} 頁）`;
           document.getElementById('pdf-summary-badge').textContent = `本機辨識完成：自動帶入 ${localMatchedCount} 個基本欄位（建議點上方「⚙️ 設定 AI 辨識金鑰」以啟用掃描表格 AI 全自動判讀）`;
           document.getElementById('pdf-raw-text').value = finalText || '已完成頁面渲染，請開啟「顯示 / 隱藏掃描頁縮圖」對照填寫。';
