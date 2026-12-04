@@ -749,8 +749,8 @@
     function sanitizeFranchiseHqName(val, franchiseStatus) {
       const cleaned = String(val || '').trim();
       if (!cleaned) return '';
-      if (franchiseStatus === '否') return '';
-      const invalidPatterns = /^(無|無加盟|非加盟|不適用|沒有|空白|null|none|n\/a|\-+|_+|\.+|經營型態|獨資|合夥|有限公司|股份有限公司)$/i;
+      if (franchiseStatus === '否' || franchiseStatus !== '是') return '';
+      const invalidPatterns = /^(無|無加盟|非加盟|不適用|沒有|空白|null|none|n\/a|\-+|_+|\.+|經營型態|獨資|合夥|有限公司|股份有限公司|加盟總部名稱|總部名稱)$/i;
       if (invalidPatterns.test(cleaned)) return '';
       return cleaned;
     }
@@ -1142,6 +1142,9 @@
         obj[`${group.nameKey}-單價`] = priceStr;
         obj[`${group.nameKey}-總價`] = totalStr;
 
+        // 支援試算表常見通用標題對應
+        obj[`${group.nameKey}項目`] = nameStr;
+
         obj[colRange[0]] = nameStr;
         obj[colRange[1]] = qtyStr;
         obj[colRange[2]] = priceStr;
@@ -1242,31 +1245,58 @@
         '    var nextRow = sheet.getLastRow() + 1;',
         '    var estDateColIndex = -1;',
         '    var taxIdColIndex = -1;',
+        '    var franchiseHqColIndex = -1;',
+        '    var bhColIndices = {};',
         '    var rowValues = headers.map(function(h, idx) {',
         '      var key = String(h || "").trim();',
         '      if (!key) return "";',
         '      if (key === "設立日期" || key === "核准設立日期") estDateColIndex = idx + 1;',
-        '      if (key === "統一編號" || key === "營利事業統一編號") taxIdColIndex = idx + 1;',
+        '      if (key === "統一編號" || key === "營利事業統一編號") {',
+        '        taxIdColIndex = idx + 1;',
+        '        return "";',
+        '      }',
+        '      if (key === "加盟總部名稱") {',
+        '        franchiseHqColIndex = idx + 1;',
+        '        return "";',
+        '      }',
         '      return data[key] !== undefined ? data[key] : "";',
         '    });',
         '    sheet.getRange(nextRow, 1, 1, rowValues.length).setValues([rowValues]);',
-        '    var taxIdStr = data["統一編號"] !== undefined ? String(data["統一編號"]) : "";',
-        '    if (taxIdStr !== "" && taxIdColIndex > 0) {',
-        '      sheet.getRange(nextRow, taxIdColIndex).setNumberFormat("@").setValue(taxIdStr);',
+        '    // 1. 統一編號：先設為純文字格式再寫入，確保開頭 00 絕對不會被省略',
+        '    var taxIdStr = data["統一編號"] !== undefined ? String(data["統一編號"]).trim() : "";',
+        '    if (taxIdColIndex > 0) {',
+        '      var taxCell = sheet.getRange(nextRow, taxIdColIndex);',
+        '      taxCell.setNumberFormat("@");',
+        '      taxCell.setValue(taxIdStr);',
         '    }',
+        '    // 2. 加盟總部名稱：若無則強制寫入空白',
+        '    var hqStr = (data["加盟事業"] === "是" && data["加盟總部名稱"]) ? String(data["加盟總部名稱"]).trim() : "";',
+        '    if (franchiseHqColIndex > 0) {',
+        '      sheet.getRange(nextRow, franchiseHqColIndex).setValue(hqStr);',
+        '    }',
+        '    // 3. 設立日期：原樣文字寫入 AM 欄（第 39 欄）與設立日期欄',
         '    var estDateStr = (data["設立日期"] !== undefined && data["設立日期"] !== "") ? String(data["設立日期"]) : (data["AM"] !== undefined ? String(data["AM"]) : "");',
         '    if (estDateStr !== "") {',
-        '      if (estDateColIndex > 0) sheet.getRange(nextRow, estDateColIndex).setNumberFormat("@").setValue(estDateStr);',
-        '      sheet.getRange(nextRow, 39).setNumberFormat("@").setValue(estDateStr);',
+        '      if (estDateColIndex > 0) {',
+        '        var estCell = sheet.getRange(nextRow, estDateColIndex);',
+        '        estCell.setNumberFormat("@");',
+        '        estCell.setValue(estDateStr);',
+        '      }',
+        '      var amCell = sheet.getRange(nextRow, 39);',
+        '      amCell.setNumberFormat("@");',
+        '      amCell.setValue(estDateStr);',
         '    }',
+        '    // 4. 三組明細（BH~BV）：先設純文字格式再寫入換行字串，確保圖二逐行分列顯示',
         '    var bhCols = ["BH","BI","BJ","BK","BL","BM","BN","BO","BP","BQ","BR","BS","BT","BU","BV"];',
         '    var subtotalCols = { BL: true, BQ: true, BV: true };',
         '    for (var i = 0; i < bhCols.length; i++) {',
         '      var colCode = bhCols[i];',
         '      if (data[colCode] !== undefined) {',
         '        var cellRange = sheet.getRange(nextRow, 60 + i);',
-        '        if (!subtotalCols[colCode]) cellRange.setNumberFormat("@");',
-        '        cellRange.setValue(data[colCode]);',
+        '        if (!subtotalCols[colCode]) {',
+        '          cellRange.setNumberFormat("@");',
+        '        }',
+        '        cellRange.setValue(String(data[colCode]));',
         '      }',
         '    }',
         '    return ContentService.createTextOutput(JSON.stringify({ status: "success", row: nextRow })).setMimeType(ContentService.MimeType.JSON);',
@@ -1284,7 +1314,7 @@
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast('已複製最新 Google Apps Script 接收程式碼！請貼回試算表的 Apps Script 並重新部署「新版本」。');
+      showToast('已複製最新 Google Apps Script 接收程式碼！請務必貼回試算表並重新部署「新版本」。');
     }
 
     // Fallback Text-layer Parser when no Gemini API Key is present on public site
@@ -1446,7 +1476,7 @@
 }
 
 嚴格判讀規則：
-1. 「加盟總部名稱」：請直接觀察申請書上「加盟總部名稱」那一格是否有實際寫字；若該格沒有寫字、空白或「加盟事業」勾選「否」，請務必回傳空字串 ""，絕對不可抓旁邊的「經營型態」或「無」字樣！
+1. 「加盟總部名稱」：請直接觀察申請書上「加盟總部名稱」那一格是否有實際手寫或打字內容；只要該格沒有寫字、空白、畫橫線、寫「無」或「加盟事業」未勾選「是」，請務必回傳空字串 ""，絕對不可抓取旁邊「經營型態」或其他欄位的文字！
 2. 「設立日期」：請帶入申請書上寫的「一模一樣的文字」（例如文件寫 "112年03月15日" 就輸出 "112年03月15日"，寫 "112/03/15" 就輸出 "112/03/15"），不要自行改寫格式。
 3. 「統一編號」：請帶入申請書上寫的「一模一樣的文字」，絕對不要省略開頭的 0 或 00（例如 "00123456" 必須完整輸出 "00123456"）。
 4. 「申請類別」：僅能輸出 "公司登記" 或 "商業登記"（未勾選輸出 ""）。
