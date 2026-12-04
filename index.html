@@ -1674,6 +1674,36 @@
         pctText.textContent = '100%';
         bar.style.width = '100%';
         showToast(`AI 視覺判讀完成！已自動填入 ${filledCount} 個欄位與 ${totalParsedRows} 筆明細`);
+      } catch (err) {
+        console.error(err);
+        showToast(`PDF 辨識失敗：${err.message}`, true);
+      } finally {
+        setTimeout(() => progressWrap.classList.add('hidden'), 1200);
+      }
+    }
+
+    // Clear & LocalStorage Persistence
+    function requestClearAllData() {
+      const modal = document.getElementById('confirm-modal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function confirmClearAllData() {
+      closeConfirmModal();
+      document.querySelectorAll('.track-field').forEach(el => {
+        el.value = '';
+      });
+      ['prep', 'equip', 'working'].forEach(key => {
+        ITEM_GROUPS[key].rows = [];
+        renderItemRows(key);
+      });
+      localStorage.removeItem(STORAGE_KEY);
+      recalculateAndSave();
       showToast('已清空所有欄位與本機暫存資料');
     }
 
