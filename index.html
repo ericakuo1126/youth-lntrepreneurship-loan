@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -26,18 +27,11 @@
           <span class="px-2.5 py-0.5 text-xs font-semibold bg-teal-500/20 text-teal-300 border border-teal-500/40 rounded-full">青年創業及啟動金貸款</span>
           <h1 class="text-lg sm:text-xl font-bold tracking-tight">申請資料核對與彙整儀表板</h1>
         </div>
-        <p class="text-slate-400 text-xs sm:text-sm mt-1">支援 PDF 申請書匯入辨識、自動金額加總、三組明細對齊、本機暫存、CSV 匯出及 Google 試算表同步</p>
+        <p class="text-slate-400 text-xs sm:text-sm mt-1">支援 PDF 申請書匯入辨識、自動金額加總、三組明細對齊、本機暫存及 Google 試算表同步</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" onclick="loadSampleData()" class="px-3 py-2 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition">
-          填入範例資料
-        </button>
-        <button type="button" onclick="requestClearAllData()" class="px-3 py-2 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-rose-900/60 text-rose-300 rounded-lg border border-slate-700 transition">
+        <button type="button" onclick="requestClearAllData()" class="px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-rose-900/60 text-rose-300 rounded-lg border border-slate-700 transition">
           清空重填
-        </button>
-        <button type="button" onclick="exportCSV()" class="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-teal-600 hover:bg-teal-500 text-white rounded-lg shadow transition flex items-center gap-1.5">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-          匯出 CSV (Excel)
         </button>
       </div>
     </div>
@@ -1680,170 +1674,10 @@
 
         ['prep', 'equip', 'working'].forEach(renderItemRows);
         recalculateAndSave();
-
-        const totalParsedRows = parsedPrep.length + parsedEquip.length + parsedWorking.length;
-        document.getElementById('pdf-status-text').textContent = `已成功辨識：${file.name}（共 ${totalPages} 頁）`;
-        document.getElementById('pdf-summary-badge').textContent = `AI 視覺辨識完成（${modelName}）：自動帶入 ${filledCount} 個基本欄位、${totalParsedRows} 筆明細項目`;
-        document.getElementById('pdf-raw-text').value = aiData.auditNotes || '辨識完成，請逐一核對金額與勾選欄位。';
-        document.getElementById('pdf-raw-text').classList.remove('hidden');
-        resultPanel.classList.remove('hidden');
-
-        pctText.textContent = '100%';
-        bar.style.width = '100%';
-        showToast(`PDF 掃描判讀完成！已自動填入 ${filledCount} 個欄位與 ${totalParsedRows} 筆明細`);
-      } catch (err) {
-        console.error(err);
-        showToast(`PDF 辨識失敗：${err.message}`, true);
-      } finally {
-        setTimeout(() => progressWrap.classList.add('hidden'), 1200);
-      }
-    }
-
-    // Clear & LocalStorage Persistence
-    function requestClearAllData() {
-      const modal = document.getElementById('confirm-modal');
-      if (modal) modal.classList.remove('hidden');
-    }
-
-    function closeConfirmModal() {
-      const modal = document.getElementById('confirm-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    function confirmClearAllData() {
-      closeConfirmModal();
-      document.querySelectorAll('.track-field').forEach(el => {
-        el.value = el.name === '設立日期' ? '000/00/00' : '';
-      });
-      ['prep', 'equip', 'working'].forEach(key => {
-        ITEM_GROUPS[key].rows = [];
-        renderItemRows(key);
-      });
-      localStorage.removeItem(STORAGE_KEY);
-      recalculateAndSave();
-      showToast('已清空所有欄位與本機暫存資料');
-    }
-
-    function loadSavedData() {
-      const savedKey = localStorage.getItem(API_KEY_STORAGE);
-      if (savedKey) {
-        const keyInp = document.getElementById('gemini-api-key-input');
-        if (keyInp) keyInp.value = savedKey;
-      }
-      updateApiStatusBadge();
-
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          const estEl = document.querySelector('.track-field[name="設立日期"]');
-          if (estEl && !estEl.value.trim()) estEl.value = '000/00/00';
-          ['prep', 'equip', 'working'].forEach(renderItemRows);
-          recalculateAndSave();
-          return;
-        }
-        const parsed = JSON.parse(raw);
-        if (parsed.fields) {
-          document.querySelectorAll('.track-field').forEach(el => {
-            if (parsed.fields[el.name] !== undefined) {
-              let val = parsed.fields[el.name];
-              if (el.name === '加盟總部名稱') {
-                val = sanitizeFranchiseHqName(val, parsed.fields['加盟事業']);
-              } else if (PHONE_FIELD_NAMES.includes(el.name) && val) {
-                val = formatPhone433(val);
-              } else if (MONEY_FIELD_NAMES.includes(el.name) && val) {
-                val = formatMoneyComma(val);
-              } else if (el.name === '設立日期') {
-                val = formatRocDate(val || '000/00/00');
-              } else if (ROC_DATE_FIELD_NAMES.includes(el.name) && val) {
-                val = formatRocDate(val);
-              }
-              el.value = val;
-            }
-          });
-        }
-        const estEl = document.querySelector('.track-field[name="設立日期"]');
-        if (estEl && !estEl.value.trim()) estEl.value = '000/00/00';
-        ['prep', 'equip', 'working'].forEach(key => {
-          ITEM_GROUPS[key].rows = (parsed.items && Array.isArray(parsed.items[key])) ? parsed.items[key] : [];
-          renderItemRows(key);
-        });
-        recalculateAndSave();
       } catch (e) {
         ['prep', 'equip', 'working'].forEach(renderItemRows);
         recalculateAndSave();
       }
-    }
-
-    function loadSampleData() {
-      const sampleFields = {
-        '營利事業名稱': '晨光精品烘焙坊有限公司',
-        '申請類別': '公司登記',
-        '統一編號': '00123456',
-        '申貸銀行': '臺灣中小企業銀行 忠孝分行',
-        '申貸情形': '簡易貸',
-        '申請貸款額度': '無擔保貸款',
-        '申請貸款額度(元)': '2,000,000',
-        '申請貸款年限(年)': '5',
-        '本金寬限期(年)': '1',
-        '創業準備金(元)': '0',
-        '購置廠房、營業場所、機器、設備金額(元)': '2,000,000',
-        '營運週轉金額(元)': '0',
-        '通訊地址（通知書寄送）': '106 臺北市大安區忠孝東路四段100號3樓',
-        '代表人姓名': '林子涵',
-        '身分證字號': 'A223456789',
-        '出生日期': '82/08/19',
-        '性別': '女',
-        '住家電話': '0227-112-233',
-        '手機號碼': '0912-345-678',
-        '電子信箱': 'zihan.lin@example.com',
-        '教育程度': '大學',
-        '婚姻狀況': '未婚',
-        '戶籍地址': '106 臺北市大安區和平東路二段50號',
-        '配偶姓名': '無',
-        '配偶-身份證字號': '',
-        '子女數': '0',
-        '次要聯絡人姓名': '陳建宏',
-        '次要聯絡人聯絡電話': '0922-888-999',
-        '設立日期': '115/10/10',
-        '登記資本額': '600,000',
-        '加盟事業': '否',
-        '加盟總部名稱': '',
-        '經營型態': '有限公司',
-        '現有員工人數(不含代表人)': '3',
-        '工商登記地址': '106 臺北市大安區忠孝東路四段100號1樓',
-        '工商登記電話': '0227-718-899',
-        '實際營運地址': '106 臺北市大安區忠孝東路四段100號1樓',
-        '實際營運電話': '0227-718-899',
-        '工廠或其他地址': '無',
-        '工廠或其他電話': '',
-        '主要行業別': '烘焙炊蒸食品製造及零售業',
-        '主要產品或服務': '低糖手作歐式麵包、精品手沖咖啡及企業午茶禮盒訂製',
-        '本計畫資金總額': '2,500,000',
-        '自備金額': '500,000',
-        '親友借款金額': '0',
-        '已向銀行借款金額': '0',
-        '本次申請青創貸款金額': '2,000,000',
-        '本次貸款具體用途說明': '用於門市室內裝修、採購專業設備及支應營運。'
-      };
-
-      document.querySelectorAll('.track-field').forEach(el => {
-        if (sampleFields[el.name] !== undefined) {
-          el.value = sampleFields[el.name];
-        }
-      });
-
-      ITEM_GROUPS.prep.rows = [];
-      ITEM_GROUPS.equip.rows = [
-        { name: '室內裝修工程', qty: '1', price: '1100000', total: '1100000' },
-        { name: '石板烘焙烤箱', qty: '1', price: '250000', total: '250000' },
-        { name: '急速冷凍櫃與發酵箱', qty: '1', price: '500000', total: '500000' },
-        { name: 'POS收銀與咖啡機組', qty: '1', price: '150000', total: '150000' }
-      ];
-      ITEM_GROUPS.working.rows = [];
-
-      ['prep', 'equip', 'working'].forEach(renderItemRows);
-      recalculateAndSave();
-      showToast('已填入範例測試資料');
     }
 
     document.querySelectorAll('.track-field').forEach(el => {
@@ -1880,3 +1714,4 @@
   </script>
 </body>
 </html>
+```
