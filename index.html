@@ -26,7 +26,7 @@
           <span class="px-2.5 py-0.5 text-xs font-semibold bg-teal-500/20 text-teal-300 border border-teal-500/40 rounded-full">青年創業及啟動金貸款</span>
           <h1 class="text-lg sm:text-xl font-bold tracking-tight">申請資料核對與彙整儀表板</h1>
         </div>
-        <p class="text-slate-400 text-xs sm:text-sm mt-1">支援 PDF 申請書匯入辨識、自動金額加總、三組明細對齊、本機暫存及 CSV / Google 試算表匯出</p>
+        <p class="text-slate-400 text-xs sm:text-sm mt-1">支援 PDF 申請書匯入辨識、自動金額加總、三組明細對齊、本機暫存、CSV 匯出及 Google 試算表同步</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" onclick="loadSampleData()" class="px-3 py-2 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition">
@@ -47,17 +47,17 @@
   <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 space-y-6">
 
     <!-- PDF Upload Zone -->
-    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 no-print">
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 no-print space-y-4">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 text-xs font-bold bg-teal-100 text-teal-800 rounded">AI 視覺 + PDF 辨識</span>
             <h2 class="text-base font-bold text-slate-900">上傳青創貸款申請書 / 計畫書 PDF（支援掃描影像檔）</h2>
-            <button type="button" id="btn-toggle-api-modal" onclick="openApiModal()" class="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md border border-slate-300 transition">
+            <button type="button" id="toggle-api-bar-btn" onclick="toggleApiKeyBar()" class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 transition">
               ⚙️ 設定 AI 辨識金鑰
             </button>
           </div>
-          <p class="text-xs text-slate-500 mt-1">支援拖放或選取本機 PDF 檔案，系統會自動渲染高解析度頁面並透過 AI 視覺模型精準判讀所有欄位、勾選框與三組明細表。</p>
+          <p class="text-xs text-slate-500 mt-1">支援拖放或選取本機 PDF 檔案，系統會自動渲染高解析度頁面並判讀欄位、勾選框與三組明細表。</p>
         </div>
         <label for="pdf-file-input" id="pdf-dropzone" class="flex-1 border-2 border-dashed border-slate-300 hover:border-teal-500 bg-slate-50/70 hover:bg-teal-50/40 rounded-xl p-4 text-center cursor-pointer transition block">
           <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" class="hidden" />
@@ -73,15 +73,28 @@
         </label>
       </div>
 
+      <!-- Collapsible Gemini API Key Bar for GitHub Pages / Public Website -->
+      <div id="api-key-bar" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-xs text-slate-600 space-y-0.5">
+          <p class="font-semibold text-slate-800">網站端 AI 多模態視覺辨識設定（僅儲存於您目前的瀏覽器）</p>
+          <p>在 GitHub 公開網頁使用時，填入 Google Gemini API Key 即可啟用完整掃描表格 AI 判讀。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <input type="password" id="gemini-api-key-input" placeholder="貼上 AIzaSy... 金鑰" class="w-48 sm:w-56 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-teal-500 outline-none" />
+          <button type="button" onclick="saveGeminiApiKey()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold rounded-lg transition">儲存啟用</button>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-medium rounded-lg transition">免費取得金鑰</a>
+        </div>
+      </div>
+
       <!-- AI Scanning Progress Bar -->
-      <div id="pdf-ai-progress" class="hidden mt-4 pt-3 border-t border-slate-100 space-y-2">
+      <div id="pdf-ai-progress" class="hidden pt-3 border-t border-slate-100 space-y-2">
         <div class="flex items-center justify-between text-xs font-medium text-teal-700">
           <span class="flex items-center gap-2">
             <svg class="animate-spin h-4 w-4 text-teal-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
-            <span id="pdf-ai-step-text">正在將掃描頁面轉為高解析度影像並進行 AI 視覺辨識...</span>
+            <span id="pdf-ai-step-text">正在將掃描頁面轉為高解析度影像並進行辨識...</span>
           </span>
           <span id="pdf-ai-pct">0%</span>
         </div>
@@ -91,11 +104,11 @@
       </div>
 
       <!-- Extracted Raw Text & Page Preview Drawer -->
-      <div id="pdf-result-panel" class="hidden mt-4 pt-4 border-t border-slate-200 space-y-3">
+      <div id="pdf-result-panel" class="hidden pt-4 border-t border-slate-200 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span id="pdf-summary-badge" class="text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-md"></span>
           <div class="flex items-center gap-3">
-            <button type="button" onclick="togglePdfPreviewThumbs()" class="text-xs text-teal-700 hover:text-teal-900 font-medium underline">顯示 / 隱藏掃描頁縮圖</button>
+            <button type="button" onclick="togglePdfPreviewThumbs()" class="text-xs text-teal-700 hover:text-teal-900 font-medium underline">顯示 / 隱藏頁面縮圖</button>
             <button type="button" onclick="togglePdfRawText()" class="text-xs text-slate-600 hover:text-slate-900 underline">顯示 / 隱藏辨識摘要紀錄</button>
           </div>
         </div>
@@ -185,8 +198,8 @@
 
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1">營利事業名稱</label>
-              <input type="text" name="營利事業名稱" placeholder="請輸入完整登記名稱" class="track-field w-full rounded-lg border-slate-300 border px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
+              <label class="block text-sm font-semibold text-slate-700 mb-1">設立日期（帶入 AM 欄，格式 000/00/00）</label>
+              <input type="text" name="設立日期" value="000/00/00" placeholder="000/00/00（如 115/10/10）" class="track-field roc-date-field w-full rounded-lg border-slate-300 border px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
             </div>
 
             <div>
@@ -382,8 +395,8 @@
 
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1">設立日期（原樣帶入 AM 欄）</label>
-              <input type="text" name="設立日期" placeholder="例：112/03/15" class="track-field w-full rounded-lg border-slate-300 border px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
+              <label class="block text-sm font-semibold text-slate-700 mb-1">設立日期（帶入 AM 欄）</label>
+              <input type="text" name="設立日期" placeholder="例：112/03/15 或 000/00/00" class="track-field roc-date-field w-full rounded-lg border-slate-300 border px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
             </div>
 
             <div>
@@ -498,7 +511,7 @@
             </div>
 
             <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1">本次申請青創貸款金額</label>
+              <label class="block text-sm font-semibold text-slate-700 mb-1">本次申請青創貸款金額（同步帶入 BF 與 BW）</label>
               <input type="text" inputmode="numeric" name="本次申請青創貸款金額" placeholder="0" class="track-field calc-trigger money-field w-full rounded-lg border-slate-300 border px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none" />
             </div>
 
@@ -515,7 +528,7 @@
               <div class="bg-slate-100 px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200">
                 <div>
                   <h3 class="font-bold text-slate-800 text-sm sm:text-base">明細一：創業準備金</h3>
-                  <p class="text-xs text-slate-500">每行對應一筆，匯出時將自動以換行對齊各欄位</p>
+                  <p class="text-xs text-slate-500">每行對應一筆，匯出時將自動以純文字換行分列對齊</p>
                 </div>
                 <div class="flex items-center gap-3">
                   <span id="subtotal-prep" class="text-sm font-bold text-teal-700">小計：NT$ 0</span>
@@ -546,7 +559,7 @@
               <div class="bg-slate-100 px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200">
                 <div>
                   <h3 class="font-bold text-slate-800 text-sm sm:text-base">明細二：購置廠房、營業場所、機器、設備項目</h3>
-                  <p class="text-xs text-slate-500">每行對應一筆，匯出時將自動以換行對齊各欄位</p>
+                  <p class="text-xs text-slate-500">每行對應一筆，匯出時將自動以純文字換行分列對齊</p>
                 </div>
                 <div class="flex items-center gap-3">
                   <span id="subtotal-equip" class="text-sm font-bold text-teal-700">小計：NT$ 0</span>
@@ -577,7 +590,7 @@
               <div class="bg-slate-100 px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200">
                 <div>
                   <h3 class="font-bold text-slate-800 text-sm sm:text-base">明細三：營運週轉金項目</h3>
-                  <p class="text-xs text-slate-500">每行對應一筆，匯出時將自動以換行對齊各欄位</p>
+                  <p class="text-xs text-slate-500">每行對應一筆，匯出時將自動以純文字換行分列對齊</p>
                 </div>
                 <div class="flex items-center gap-3">
                   <span id="subtotal-working" class="text-sm font-bold text-teal-700">小計：NT$ 0</span>
@@ -623,12 +636,12 @@
                 <h3 class="text-base sm:text-lg font-bold text-slate-900">匯出結果至 Google 試算表</h3>
               </div>
               <p class="text-xs text-slate-600">
-                點擊右側「匯出」按鍵，將自動把表單與三組明細資料對應寫入 Google 試算表（保留統一編號開頭 00 與設立日期原樣文字）。
+                點擊右側「匯出」按鍵，將自動把表單與三組明細資料對應寫入 Google 試算表（含統一編號保留 00、設立日期寫入 AM、青創貸款金額寫入 BF/BW、明細純文字逐行對齊）。
               </p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button type="button" onclick="copyCompatibleAppsScript()" class="px-4 py-3 text-xs sm:text-sm font-medium bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl transition">
+              <button type="button" onclick="copyCompatibleAppsScript()" class="px-3.5 py-2.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl shadow-2xs transition">
                 📋 複製最新 Apps Script 接收程式
               </button>
               <button type="button" id="btn-push-gsheet" onclick="pushToGoogleSheet()" class="px-8 py-3 text-sm sm:text-base font-bold bg-teal-600 hover:bg-teal-500 text-white rounded-xl shadow-md transition flex items-center gap-2">
@@ -647,28 +660,9 @@
     青創貸款申請資料核對與彙整儀表板｜資料僅儲存於本機瀏覽器，匯出前請務必人工確認所有金額與勾選欄位。
   </footer>
 
-  <!-- Custom Toast & Modals -->
+  <!-- Custom Toast & Confirm Modal -->
   <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-lg border border-slate-700"></div>
 
-  <!-- Gemini API Key Modal -->
-  <div id="api-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-slate-900">設定 Google Gemini API 金鑰</h3>
-        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-xs text-teal-600 hover:text-teal-800 underline font-medium">免費取得金鑰 ↗</a>
-      </div>
-      <p class="text-xs text-slate-600 leading-relaxed">
-        在外部網站（如 GitHub Pages）開啟時，填入您的 Gemini API Key 即可啟用多模態 AI 視覺模型精準判讀掃描 PDF 表格與勾選框（金鑰僅儲存於您的瀏覽器本機）。
-      </p>
-      <input type="password" id="gemini-api-key-input" placeholder="請貼上 AIzaSy... 開頭的金鑰" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 outline-none" />
-      <div class="flex justify-end gap-2 pt-2">
-        <button type="button" onclick="closeApiModal()" class="px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">取消</button>
-        <button type="button" onclick="saveApiKeyFromModal()" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-teal-600 hover:bg-teal-500 rounded-lg transition">儲存啟用</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Clear Confirm Modal -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
       <h3 class="text-base font-bold text-slate-900">確認清空所有資料？</h3>
@@ -743,65 +737,53 @@
     ];
 
     const ROC_DATE_FIELD_NAMES = [
-      '出生日期'
+      '出生日期',
+      '設立日期'
     ];
 
-    function sanitizeFranchiseHqName(val, franchiseStatus) {
-      const cleaned = String(val || '').trim();
-      if (!cleaned) return '';
-      if (franchiseStatus === '否' || franchiseStatus !== '是') return '';
-      const invalidPatterns = /^(無|無加盟|非加盟|不適用|沒有|空白|null|none|n\/a|\-+|_+|\.+|經營型態|獨資|合夥|有限公司|股份有限公司|加盟總部名稱|總部名稱)$/i;
-      if (invalidPatterns.test(cleaned)) return '';
-      return cleaned;
+    function toggleApiKeyBar() {
+      const bar = document.getElementById('api-key-bar');
+      if (bar) bar.classList.toggle('hidden');
     }
 
-    function getActiveGeminiKey() {
-      const urlParams = new URLSearchParams(window.location.search);
-      const paramKey = (urlParams.get('key') || '').trim();
-      if (paramKey) {
-        localStorage.setItem(API_KEY_STORAGE, paramKey);
-        return paramKey;
-      }
-      return (localStorage.getItem(API_KEY_STORAGE) || '').trim();
-    }
-
-    function updateApiButtonBadge() {
-      const btn = document.getElementById('btn-toggle-api-modal');
+    function updateApiStatusBadge() {
+      const btn = document.getElementById('toggle-api-bar-btn');
       if (!btn) return;
       const key = getActiveGeminiKey();
       if (key) {
         btn.textContent = '✅ AI 視覺辨識已啟用';
-        btn.className = 'px-2.5 py-1 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-md border border-emerald-300 transition';
+        btn.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition';
       } else {
         btn.textContent = '⚙️ 設定 AI 辨識金鑰';
-        btn.className = 'px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md border border-slate-300 transition';
+        btn.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 transition';
       }
     }
 
-    function openApiModal() {
-      const modal = document.getElementById('api-modal');
+    function getActiveGeminiKey() {
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const paramKey = urlParams.get('key');
+        if (paramKey && paramKey.trim()) return paramKey.trim();
+      } catch (e) {}
       const inp = document.getElementById('gemini-api-key-input');
-      if (inp) inp.value = getActiveGeminiKey();
-      if (modal) modal.classList.remove('hidden');
+      if (inp && inp.value.trim()) return inp.value.trim();
+      return (localStorage.getItem(API_KEY_STORAGE) || '').trim();
     }
 
-    function closeApiModal() {
-      const modal = document.getElementById('api-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    function saveApiKeyFromModal() {
+    function saveGeminiApiKey() {
       const inp = document.getElementById('gemini-api-key-input');
-      const val = (inp ? inp.value : '').trim();
+      if (!inp) return;
+      const val = inp.value.trim();
       if (val) {
         localStorage.setItem(API_KEY_STORAGE, val);
-        showToast('已儲存 Gemini API Key，AI 視覺辨識已啟用！');
+        showToast('已儲存 Gemini API Key，網站 AI 視覺辨識已啟用！');
+        const bar = document.getElementById('api-key-bar');
+        if (bar) bar.classList.add('hidden');
       } else {
         localStorage.removeItem(API_KEY_STORAGE);
         showToast('已清除 API Key');
       }
-      updateApiButtonBadge();
-      closeApiModal();
+      updateApiStatusBadge();
     }
 
     function formatMoneyComma(raw) {
@@ -812,19 +794,30 @@
     }
 
     function formatRocDate(raw) {
-      if (!raw) return '';
+      if (!raw || String(raw).trim() === '') return '000/00/00';
       const str = String(raw).trim();
+      if (/^0+\/0+\/0+$/.test(str)) return '000/00/00';
       const match = str.match(/(?:民國\s*)?(\d{2,4})\s*[年\/\-\.]\s*(\d{1,2})\s*[月\/\-\.]\s*(\d{1,2})\s*日?/);
       if (match) {
         let year = parseInt(match[1], 10);
-        if (year > 1911) {
-          year = year - 1911;
-        }
-        const month = String(parseInt(match[2], 10)).padStart(2, '0');
-        const day = String(parseInt(match[3], 10)).padStart(2, '0');
-        return `${year}/${month}/${day}`;
+        if (year > 1911) year = year - 1911;
+        const yearStr = String(year).padStart(3, '0');
+        const monthStr = String(parseInt(match[2], 10)).padStart(2, '0');
+        const dayStr = String(parseInt(match[3], 10)).padStart(2, '0');
+        return `${yearStr}/${monthStr}/${dayStr}`;
       }
       return str;
+    }
+
+    function sanitizeFranchiseHqName(rawName, franchiseFlag) {
+      if (franchiseFlag === '否') return '';
+      if (!rawName) return '';
+      const val = String(rawName).trim();
+      const invalidPatterns = /^(無|無加盟|不適用|沒有|未加盟|無總部|無填寫|N\/A|none|-+|—+|_+|\.|\/|經營型態|獨資|合夥|有限公司|股份有限公司|有限合夥|其他|現有員工人數.*)$/i;
+      if (invalidPatterns.test(val) || val.includes('經營型態') || val.includes('現有員工')) {
+        return '';
+      }
+      return val;
     }
 
     function formatPhone433(raw) {
@@ -1086,9 +1079,7 @@
             working: ITEM_GROUPS.working.rows
           }
         }));
-      } catch (e) {
-        // Ignore storage error
-      }
+      } catch (e) {}
     }
 
     function buildExportObject() {
@@ -1142,9 +1133,6 @@
         obj[`${group.nameKey}-單價`] = priceStr;
         obj[`${group.nameKey}-總價`] = totalStr;
 
-        // 支援試算表常見通用標題對應
-        obj[`${group.nameKey}項目`] = nameStr;
-
         obj[colRange[0]] = nameStr;
         obj[colRange[1]] = qtyStr;
         obj[colRange[2]] = priceStr;
@@ -1154,16 +1142,18 @@
         bhToBvOrdered.push(nameStr, qtyStr, priceStr, totalStr, subtotalVal);
       });
 
-      // 設立日期原樣帶入 AM 欄位
-      const exactEstDate = (obj['設立日期'] || '').trim();
+      const exactEstDate = formatRocDate(obj['設立日期'] || '000/00/00');
       obj['設立日期'] = exactEstDate;
       obj['AM'] = exactEstDate;
 
-      // 統一編號原樣帶入（保留開頭 00）
-      obj['統一編號'] = (obj['統一編號'] || '').trim();
+      const exactTaxId = String(obj['統一編號'] || '').trim();
+      obj['統一編號'] = exactTaxId;
 
-      // 加盟總部名稱若無則空白
       obj['加盟總部名稱'] = sanitizeFranchiseHqName(obj['加盟總部名稱'], obj['加盟事業']);
+
+      const youthLoanVal = obj['本次申請青創貸款金額'] || '';
+      obj['BF'] = youthLoanVal;
+      obj['BW'] = youthLoanVal;
 
       obj._bhToBvColumns = bhToBvOrdered;
       obj._preserveSheetFormat = true;
@@ -1227,12 +1217,9 @@
     }
 
     function copyCompatibleAppsScript() {
-      const scriptCode = [
+      const lines = [
         'function doPost(e) {',
-        '  var lock = LockService.getScriptLock();',
-        '  lock.tryLock(15000);',
         '  try {',
-        '    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];',
         '    var raw = "";',
         '    if (e && e.postData && e.postData.contents) {',
         '      raw = e.postData.contents;',
@@ -1240,73 +1227,56 @@
         '      raw = e.parameter.payload;',
         '    }',
         '    var data = raw ? JSON.parse(raw) : (e ? e.parameter : {});',
-        '    var lastCol = Math.max(sheet.getLastColumn(), 74);',
+        '    var ss = SpreadsheetApp.getActiveSpreadsheet();',
+        '    var sheet = ss.getSheets()[0];',
+        '    var lastCol = Math.max(sheet.getLastColumn(), 75);',
         '    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];',
         '    var nextRow = sheet.getLastRow() + 1;',
-        '    var estDateColIndex = -1;',
-        '    var taxIdColIndex = -1;',
-        '    var franchiseHqColIndex = -1;',
-        '    var bhColIndices = {};',
-        '    var rowValues = headers.map(function(h, idx) {',
-        '      var key = String(h || "").trim();',
-        '      if (!key) return "";',
-        '      if (key === "設立日期" || key === "核准設立日期") estDateColIndex = idx + 1;',
-        '      if (key === "統一編號" || key === "營利事業統一編號") {',
-        '        taxIdColIndex = idx + 1;',
-        '        return "";',
+        '    var plainTextCols = [',
+        '      3, 39, 58, 75,',
+        '      60, 61, 62, 63,',
+        '      65, 66, 67, 68,',
+        '      70, 71, 72, 73',
+        '    ];',
+        '    var colLetterToIdx = {',
+        '      "AM": 39,',
+        '      "BF": 58,',
+        '      "BH": 60, "BI": 61, "BJ": 62, "BK": 63, "BL": 64,',
+        '      "BM": 65, "BN": 66, "BO": 67, "BP": 68, "BQ": 69,',
+        '      "BR": 70, "BS": 71, "BT": 72, "BU": 73, "BV": 74,',
+        '      "BW": 75',
+        '    };',
+        '    function writeCellSafe(colIdx, val) {',
+        '      var cell = sheet.getRange(nextRow, colIdx);',
+        '      var strVal = (val !== undefined && val !== null) ? String(val) : "";',
+        '      if (plainTextCols.indexOf(colIdx) !== -1) {',
+        '        cell.setNumberFormat("@");',
         '      }',
-        '      if (key === "加盟總部名稱") {',
-        '        franchiseHqColIndex = idx + 1;',
-        '        return "";',
-        '      }',
-        '      return data[key] !== undefined ? data[key] : "";',
-        '    });',
-        '    sheet.getRange(nextRow, 1, 1, rowValues.length).setValues([rowValues]);',
-        '    // 1. 統一編號：先設為純文字格式再寫入，確保開頭 00 絕對不會被省略',
-        '    var taxIdStr = data["統一編號"] !== undefined ? String(data["統一編號"]).trim() : "";',
-        '    if (taxIdColIndex > 0) {',
-        '      var taxCell = sheet.getRange(nextRow, taxIdColIndex);',
-        '      taxCell.setNumberFormat("@");',
-        '      taxCell.setValue(taxIdStr);',
+        '      cell.setValue(strVal);',
         '    }',
-        '    // 2. 加盟總部名稱：若無則強制寫入空白',
-        '    var hqStr = (data["加盟事業"] === "是" && data["加盟總部名稱"]) ? String(data["加盟總部名稱"]).trim() : "";',
-        '    if (franchiseHqColIndex > 0) {',
-        '      sheet.getRange(nextRow, franchiseHqColIndex).setValue(hqStr);',
-        '    }',
-        '    // 3. 設立日期：原樣文字寫入 AM 欄（第 39 欄）與設立日期欄',
-        '    var estDateStr = (data["設立日期"] !== undefined && data["設立日期"] !== "") ? String(data["設立日期"]) : (data["AM"] !== undefined ? String(data["AM"]) : "");',
-        '    if (estDateStr !== "") {',
-        '      if (estDateColIndex > 0) {',
-        '        var estCell = sheet.getRange(nextRow, estDateColIndex);',
-        '        estCell.setNumberFormat("@");',
-        '        estCell.setValue(estDateStr);',
-        '      }',
-        '      var amCell = sheet.getRange(nextRow, 39);',
-        '      amCell.setNumberFormat("@");',
-        '      amCell.setValue(estDateStr);',
-        '    }',
-        '    // 4. 三組明細（BH~BV）：先設純文字格式再寫入換行字串，確保圖二逐行分列顯示',
-        '    var bhCols = ["BH","BI","BJ","BK","BL","BM","BN","BO","BP","BQ","BR","BS","BT","BU","BV"];',
-        '    var subtotalCols = { BL: true, BQ: true, BV: true };',
-        '    for (var i = 0; i < bhCols.length; i++) {',
-        '      var colCode = bhCols[i];',
-        '      if (data[colCode] !== undefined) {',
-        '        var cellRange = sheet.getRange(nextRow, 60 + i);',
-        '        if (!subtotalCols[colCode]) {',
-        '          cellRange.setNumberFormat("@");',
-        '        }',
-        '        cellRange.setValue(String(data[colCode]));',
+        '    for (var i = 0; i < headers.length; i++) {',
+        '      var h = String(headers[i] || "").trim();',
+        '      if (!h) continue;',
+        '      if (h === "加盟總部名稱") {',
+        '        var hq = String(data["加盟總部名稱"] || "").trim();',
+        '        if (data["加盟事業"] === "否" || /^(無|無加盟|不適用|沒有|未加盟|經營型態.*)$/i.test(hq)) hq = "";',
+        '        writeCellSafe(i + 1, hq);',
+        '      } else if (data[h] !== undefined && data[h] !== null) {',
+        '        writeCellSafe(i + 1, data[h]);',
         '      }',
         '    }',
-        '    return ContentService.createTextOutput(JSON.stringify({ status: "success", row: nextRow })).setMimeType(ContentService.MimeType.JSON);',
+        '    for (var colKey in colLetterToIdx) {',
+        '      if (data[colKey] !== undefined && data[colKey] !== null) {',
+        '        writeCellSafe(colLetterToIdx[colKey], data[colKey]);',
+        '      }',
+        '    }',
+        '    return ContentService.createTextOutput(JSON.stringify({ status: "ok", row: nextRow })).setMimeType(ContentService.MimeType.JSON);',
         '  } catch (err) {',
-        '    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() })).setMimeType(ContentService.MimeType.JSON);',
-        '  } finally {',
-        '    lock.releaseLock();',
+        '    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: String(err) })).setMimeType(ContentService.MimeType.JSON);',
         '  }',
         '}'
-      ].join('\n');
+      ];
+      const scriptCode = lines.join('\n');
 
       const ta = document.createElement('textarea');
       ta.value = scriptCode;
@@ -1314,35 +1284,7 @@
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast('已複製最新 Google Apps Script 接收程式碼！請務必貼回試算表並重新部署「新版本」。');
-    }
-
-    // Fallback Text-layer Parser when no Gemini API Key is present on public site
-    function extractFieldsFromRawText(rawText) {
-      const normalized = rawText.replace(/([\u4e00-\u9fa5])\s+([\u4e00-\u9fa5])/g, '$1$2');
-      const rules = [
-        { key: '營利事業名稱', regex: /(?:營利事業名稱|事業名稱)[：:\s]*([^\n\r]+)/ },
-        { key: '統一編號', regex: /(?:統一編號)[：:\s]*(\d{8})/ },
-        { key: '代表人姓名', regex: /(?:代表人姓名|負責人姓名|代表人)[：:\s]*([^\n\r\s]{2,5})/ },
-        { key: '身分證字號', regex: /(?:身分證字號|身份證字號)[：:\s]*([A-Z][1289]\d{8})/i },
-        { key: '手機號碼', regex: /(?:手機號碼|行動電話|手機)[：:\s]*(09\d{2}[-\s]?\d{3}[-\s]?\d{3})/ },
-        { key: '電子信箱', regex: /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/ },
-        { key: '申貸銀行', regex: /(?:申貸銀行|承貸銀行)[：:\s]*([^\n\r]+)/ }
-      ];
-      let matched = 0;
-      rules.forEach(rule => {
-        const m = normalized.match(rule.regex);
-        if (m && m[1]) {
-          const el = document.querySelector(`.track-field[name="${rule.key}"]`);
-          if (el) {
-            let val = m[1].trim();
-            if (PHONE_FIELD_NAMES.includes(rule.key)) val = formatPhone433(val);
-            el.value = val;
-            matched++;
-          }
-        }
-      });
-      return matched;
+      showToast('已複製最新 Apps Script 程式碼！請貼至試算表「擴充功能 → Apps Script」並重新部署新版本。');
     }
 
     // PDF Upload & AI Vision Scanning
@@ -1381,6 +1323,130 @@
       if (el) el.classList.toggle('hidden');
     }
 
+    function normalizeCjkText(str) {
+      return String(str || '')
+        .replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2')
+        .replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2')
+        .replace(/[：:]/g, '：')
+        .trim();
+    }
+
+    function extractFieldsFromRawText(rawText) {
+      const text = normalizeCjkText(rawText);
+      const stopHeaders = '營利事業名稱|申請類別|統一編號|申貸銀行|申貸情形|申請貸款額度|申請貸款年限|本金寬限期|創業準備金|購置廠房|營運週轉金|通訊地址|代表人姓名|身分證字號|身份證字號|出生日期|性別|住家電話|手機號碼|電子信箱|教育程度|婚姻狀況|戶籍地址|配偶姓名|子女數|次要聯絡人|設立日期|登記資本額|加盟事業|加盟總部名稱|經營型態|現有員工人數|工商登記地址|實際營運地址|工廠或其他地址|主要行業別|主要產品或服務|本計畫資金總額|自備金額|親友借款金額|已向銀行借款金額|本次申請青創貸款金額|本次貸款具體用途說明';
+      const valBound = `(?:(?!${stopHeaders})[^\\n\\r]){1,80}`;
+
+      const rules = [
+        { key: '營利事業名稱', regex: new RegExp(`(?:營利事業名稱|事業名稱)[：\\s]*(${valBound})`) },
+        { key: '統一編號', regex: /(?:統一編號)[：\s]*(\d{8})/ },
+        { key: '申貸銀行', regex: new RegExp(`(?:申貸銀行|承貸銀行)[：\\s]*(${valBound})`) },
+        { key: '申請貸款額度(元)', regex: /(?:申請貸款額度|申貸金額)[（(]?元?[)）]?[：\s]*([\d,]+(?:\.\d+)?)\s*(?:萬元|元)?/ },
+        { key: '申請貸款年限(年)', regex: /(?:申請貸款年限|貸款年限)[（(]?年?[)）]?[：\s]*(\d{1,2})\s*年?/ },
+        { key: '本金寬限期(年)', regex: /(?:本金寬限期|寬限期)[（(]?年?[)）]?[：\s]*(\d{1,2})\s*年?/ },
+        { key: '創業準備金(元)', regex: /(?:創業準備金)[（(]?元?[)）]?[：\s]*([\d,]+)\s*(?:萬元|元)?/ },
+        { key: '購置廠房、營業場所、機器、設備金額(元)', regex: /(?:購置廠房、營業場所、機器、設備金額|購置廠房[^：\n]{0,20})[（(]?元?[)）]?[：\s]*([\d,]+)\s*(?:萬元|元)?/ },
+        { key: '營運週轉金額(元)', regex: /(?:營運週轉金額|營運週轉金)[（(]?元?[)）]?[：\s]*([\d,]+)\s*(?:萬元|元)?/ },
+        { key: '通訊地址（通知書寄送）', regex: new RegExp(`(?:通訊地址[^：\\n]{0,12})[：\\s]*(${valBound})`) },
+        { key: '代表人姓名', regex: /(?:代表人姓名|負責人姓名|代表人)[：\s]*([\u4e00-\u9fff]{2,5})/ },
+        { key: '身分證字號', regex: /(?:身分證字號|身份證字號|身分證統一編號)[：\s]*([A-Z][1289]\d{8})/i },
+        { key: '出生日期', regex: /(?:出生日期|出生年月日)[：\s]*((?:民國\s*)?\d{2,4}\s*[年\/\-\.]\s*\d{1,2}\s*[月\/\-\.]\s*\d{1,2}\s*日?)/ },
+        { key: '住家電話', regex: /(?:住家電話|住宅電話)[：\s]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
+        { key: '手機號碼', regex: /(?:手機號碼|行動電話|手機)[：\s]*(09\d{2}[-\s]?\d{3}[-\s]?\d{3})/ },
+        { key: '電子信箱', regex: /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/ },
+        { key: '戶籍地址', regex: new RegExp(`(?:戶籍地址)[：\\s]*(${valBound})`) },
+        { key: '配偶姓名', regex: /(?:配偶姓名)[：\s]*([\u4e00-\u9fff]{2,5}|無)/ },
+        { key: '配偶-身份證字號', regex: /(?:配偶[-－\s]*身份證字號|配偶身分證字號)[：\s]*([A-Z][1289]\d{8})/i },
+        { key: '子女數', regex: /(?:子女數)[：\s]*(\d{1,2})/ },
+        { key: '次要聯絡人姓名', regex: /(?:次要聯絡人姓名|次要聯絡人)[：\s]*([\u4e00-\u9fff]{2,5})/ },
+        { key: '次要聯絡人聯絡電話', regex: /(?:次要聯絡人聯絡電話|次要聯絡人電話)[：\s]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
+        { key: '設立日期', regex: /(?:設立日期|核准設立日期)[：\s]*((?:民國\s*)?\d{2,4}\s*[年\/\-\.]\s*\d{1,2}\s*[月\/\-\.]\s*\d{1,2}\s*日?)/ },
+        { key: '登記資本額', regex: /(?:登記資本額|資本額)[：\s]*([\d,]+)\s*(?:萬元|元)?/ },
+        { key: '加盟總部名稱', regex: new RegExp(`(?:加盟總部名稱)[：\\s]*(${valBound})`) },
+        { key: '現有員工人數(不含代表人)', regex: /(?:現有員工人數[^：\n]{0,12})[：\s]*(\d{1,4})/ },
+        { key: '工商登記地址', regex: new RegExp(`(?:工商登記地址|登記地址)[：\\s]*(${valBound})`) },
+        { key: '工商登記電話', regex: /(?:工商登記電話|公司電話)[：\s]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
+        { key: '實際營運地址', regex: new RegExp(`(?:實際營運地址|營業地址)[：\\s]*(${valBound})`) },
+        { key: '實際營運電話', regex: /(?:實際營運電話|營業電話)[：\s]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
+        { key: '工廠或其他地址', regex: new RegExp(`(?:工廠或其他地址)[：\\s]*(${valBound})`) },
+        { key: '工廠或其他電話', regex: /(?:工廠或其他電話)[：\s]*(0\d{1,3}[-\s]?\d{3,4}[-\s]?\d{3,4})/ },
+        { key: '主要行業別', regex: new RegExp(`(?:主要行業別|行業別)[：\\s]*(${valBound})`) },
+        { key: '主要產品或服務', regex: new RegExp(`(?:主要產品或服務|營業項目)[：\\s]*(${valBound})`) },
+        { key: '本計畫資金總額', regex: /(?:本計畫資金總額|計畫資金總額)[：\s]*([\d,]+)\s*(?:萬元|元)?/ },
+        { key: '自備金額', regex: /(?:自備金額|自備款)[：\s]*([\d,]+)\s*(?:萬元|元)?/ },
+        { key: '親友借款金額', regex: /(?:親友借款金額|親友借款)[：\s]*([\d,]+)\s*(?:萬元|元)?/ },
+        { key: '已向銀行借款金額', regex: /(?:已向銀行借款金額|已向銀行借款)[：\s]*([\d,]+)\s*(?:萬元|元)?/ },
+        { key: '本次申請青創貸款金額', regex: /(?:本次申請青創貸款金額)[：\s]*([\d,]+)\s*(?:萬元|元)?/ }
+      ];
+
+      let matched = 0;
+      rules.forEach(rule => {
+        const m = text.match(rule.regex);
+        if (m && m[1]) {
+          const el = document.querySelector(`.track-field[name="${rule.key}"]`);
+          if (el) {
+            let val = m[1].trim();
+            if (rule.key === '加盟總部名稱') {
+              val = sanitizeFranchiseHqName(val, '');
+            } else if (PHONE_FIELD_NAMES.includes(rule.key)) {
+              val = formatPhone433(val);
+            } else if (ROC_DATE_FIELD_NAMES.includes(rule.key)) {
+              val = formatRocDate(val);
+            } else if (MONEY_FIELD_NAMES.includes(rule.key)) {
+              let num = parseNumber(val);
+              if (m[0].includes('萬元') && num < 10000) num = num * 10000;
+              val = formatMoneyComma(num);
+            }
+            if (val !== '') {
+              el.value = val;
+              matched++;
+            }
+          }
+        }
+      });
+
+      const checkboxGroups = [
+        { key: '申請類別', options: ['公司登記', '商業登記'] },
+        { key: '申貸情形', options: ['一般貸', '簡易貸'] },
+        { key: '申請貸款額度', options: ['無擔保貸款', '擔保貸款'] },
+        { key: '性別', options: ['男', '女'] },
+        { key: '教育程度', options: ['國中(含)以下', '高中(職)', '專科', '大學', '碩士', '博士'] },
+        { key: '婚姻狀況', options: ['未婚', '已婚', '離婚', '喪偶'] },
+        { key: '經營型態', options: ['獨資', '合夥', '股份有限公司', '有限公司', '有限合夥'] }
+      ];
+
+      checkboxGroups.forEach(grp => {
+        const el = document.querySelector(`.track-field[name="${grp.key}"]`);
+        if (!el || el.value) return;
+        for (const opt of grp.options) {
+          const escaped = opt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const checkedRe = new RegExp(`(?:[☑■●✓✔]|\\[v\\]|\\[x\\])\\s*${escaped}|${escaped}\\s*(?:[☑■●✓✔]|\\[v\\]|\\[x\\])`, 'i');
+          if (checkedRe.test(text)) {
+            el.value = opt;
+            matched++;
+            break;
+          }
+        }
+      });
+
+      const franchiseEl = document.querySelector(`.track-field[name="加盟事業"]`);
+      if (franchiseEl && !franchiseEl.value) {
+        if (/(?:[☑■●✓✔]|\[v\]|\[x\])\s*是\b/i.test(text)) {
+          franchiseEl.value = '是';
+          matched++;
+        } else if (/(?:[☑■●✓✔]|\[v\]|\[x\])\s*否\b/i.test(text)) {
+          franchiseEl.value = '否';
+          matched++;
+        }
+      }
+
+      const hqEl = document.querySelector(`.track-field[name="加盟總部名稱"]`);
+      if (hqEl) {
+        hqEl.value = sanitizeFranchiseHqName(hqEl.value, franchiseEl ? franchiseEl.value : '');
+      }
+
+      return matched;
+    }
+
     async function handlePdfFile(file) {
       if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
         showToast('請上傳 PDF 格式檔案（.pdf）', true);
@@ -1405,6 +1471,7 @@
         const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         const totalPages = Math.min(pdfDoc.numPages, 12);
         const pageImagesBase64 = [];
+        const pageDataUrls = [];
         let combinedExtractedText = '';
 
         for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
@@ -1415,14 +1482,15 @@
             combinedExtractedText += `--- 第 ${pageNum} 頁 ---\n${pageText}\n\n`;
           }
 
-          const viewport = page.getViewport({ scale: 2.3 });
+          const viewport = page.getViewport({ scale: 2.5 });
           const canvas = document.createElement('canvas');
           const ctx = canvas.getContext('2d');
           canvas.width = viewport.width;
           canvas.height = viewport.height;
           await page.render({ canvasContext: ctx, viewport }).promise;
 
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.90);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+          pageDataUrls.push(dataUrl);
           pageImagesBase64.push(dataUrl.split(',')[1]);
 
           const thumbCard = document.createElement('div');
@@ -1435,29 +1503,12 @@
           bar.style.width = `${renderPct}%`;
         }
 
-        const userApiKey = getActiveGeminiKey();
-        const isEmbeddedEnv = window.location.protocol === 'about:' || window.location.hostname.includes('googleusercontent') || window.location.hostname.includes('webcontainer');
-
-        if (!userApiKey && !isEmbeddedEnv) {
-          const matchedCount = extractFieldsFromRawText(combinedExtractedText);
-          recalculateAndSave();
-          document.getElementById('pdf-status-text').textContent = `已載入：${file.name}（共 ${totalPages} 頁）`;
-          document.getElementById('pdf-summary-badge').textContent = `本機文字解析完成：比對 ${matchedCount} 個欄位（點擊上方「⚙️ 設定 AI 辨識金鑰」可啟用完整掃描表格 AI 判讀）`;
-          document.getElementById('pdf-raw-text').value = combinedExtractedText.trim() || '此 PDF 為掃描影像檔。請點擊上方「⚙️ 設定 AI 辨識金鑰」填入 Gemini API Key 後重新上傳，即可自動辨識所有欄位與明細表。';
-          document.getElementById('pdf-raw-text').classList.remove('hidden');
-          resultPanel.classList.remove('hidden');
-          pctText.textContent = '100%';
-          bar.style.width = '100%';
-          showToast('已載入 PDF（請設定 AI 辨識金鑰以啟用完整表格自動帶入）');
-          return;
-        }
-
         stepText.textContent = '正在透過 AI 視覺多模態模型精準判讀所有欄位、勾選框與明細表...';
         pctText.textContent = '60%';
         bar.style.width = '60%';
 
         const fieldKeys = Array.from(document.querySelectorAll('.track-field')).map(el => el.name);
-        const promptText = `你是一個專業的台灣「青年創業及啟動金貸款」申請書與計畫書 OCR 視覺文件解析專家。請仔細檢視這份 PDF 的每一頁影像（包含印刷文字、手寫文字、表格及方框打勾 ☑ 選項），並嚴格依照以下 JSON 結構回傳辨識結果（只輸出純 JSON，不要加 markdown 標記）：
+        const promptText = `你是一個專業的台灣「青年創業及啟動金貸款」申請書與計畫書 OCR 視覺文件解析專家。請仔細檢視這份掃描影像 PDF 的每一頁（包含印刷文字、手寫文字、表格及方框打勾 ☑ 選項），並嚴格依照以下 JSON 結構回傳辨識結果（只輸出純 JSON，不要加 markdown 標記）：
 
 {
   "fields": {
@@ -1476,19 +1527,21 @@
 }
 
 嚴格判讀規則：
-1. 「加盟總部名稱」：請直接觀察申請書上「加盟總部名稱」那一格是否有實際手寫或打字內容；只要該格沒有寫字、空白、畫橫線、寫「無」或「加盟事業」未勾選「是」，請務必回傳空字串 ""，絕對不可抓取旁邊「經營型態」或其他欄位的文字！
-2. 「設立日期」：請帶入申請書上寫的「一模一樣的文字」（例如文件寫 "112年03月15日" 就輸出 "112年03月15日"，寫 "112/03/15" 就輸出 "112/03/15"），不要自行改寫格式。
-3. 「統一編號」：請帶入申請書上寫的「一模一樣的文字」，絕對不要省略開頭的 0 或 00（例如 "00123456" 必須完整輸出 "00123456"）。
-4. 「申請類別」：僅能輸出 "公司登記" 或 "商業登記"（未勾選輸出 ""）。
-5. 「申貸情形」：僅能輸出 "一般貸" 或 "簡易貸"（未勾選輸出 ""）。
-6. 「申請貸款額度」（擔保別）：僅能輸出 "擔保貸款" 或 "無擔保貸款"（未勾選輸出 ""）。
-7. 所有金額欄位（申請貸款額度(元)、創業準備金(元)、購置廠房、營業場所、機器、設備金額(元)、營運週轉金額(元)、登記資本額、本計畫資金總額、自備金額、親友借款金額、已向銀行借款金額、本次申請青創貸款金額），請換算為元並統一輸出千分位格式（例如 "1,000,000"）。
-8. 「出生日期」請統一轉換為「民國年/月/日」格式（例如 "82/08/19"）。
-9. 電話號碼欄位（住家電話、手機號碼、次要聯絡人聯絡電話、工商登記電話、實際營運電話、工廠或其他電話），若為 10 碼數字請統一格式為「四碼-三碼-三碼」（例如 0912-345-678）。
-10. 三組資金用途明細表（prepItems 創業準備金、equipItems 購置設備、workingItems 營運週轉金）：qty、unitPrice、totalPrice 請輸出無千分位純數字（例如 20、50000、1000000）。
-${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】：\n${combinedExtractedText.slice(0, 6000)}` : ''}`;
+- 「加盟總部名稱」欄位（極重要）：請仔細觀察申請書上「加盟總部名稱」右側或下方的填寫格。如果該格是空白的、沒有寫字、畫橫線、寫「無」，或是「加盟事業」勾選「否」，請務必回傳空字串 ""！絕對不可把相鄰欄位標題（例如「經營型態」）當成加盟總部名稱。
+- 「設立日期」欄位（極重要）：請統一輸出 3 碼民國年格式 "000/00/00"（例如文件寫 "115年10月10日" 或 "2026-10-10" 就輸出 "115/10/10"；若為 000/00/00 或未填寫則輸出 "000/00/00"），不可省略開頭的 0。
+- 「統一編號」欄位（極重要）：請原封不動輸出完整 8 碼數字，絕對不可省略開頭的 0 或 00（例如文件寫 "00123456" 必須完整輸出 "00123456"）。
+- 「申請類別」欄位：僅能輸出 "公司登記" 或 "商業登記"（若未勾選或無法判斷則輸出 ""）。
+- 「申貸情形」欄位：僅能輸出 "一般貸" 或 "簡易貸"（若未勾選或無法判斷則輸出 ""）。
+- 「申請貸款額度」欄位（指擔保方式類別）：僅能輸出 "擔保貸款" 或 "無擔保貸款"（若未勾選或無法判斷則輸出 ""）。
+- 所有金額欄位（申請貸款額度(元)、創業準備金(元)、購置廠房、營業場所、機器、設備金額(元)、營運週轉金額(元)、登記資本額、本計畫資金總額、自備金額、親友借款金額、已向銀行借款金額、本次申請青創貸款金額），請換算為元並統一輸出千分位格式（例如 "1,000,000"）。
+- 電話號碼欄位（住家電話、手機號碼、次要聯絡人聯絡電話、工商登記電話、實際營運電話、工廠或其他電話），若為 10 碼數字請統一格式為「四碼-三碼-三碼」（例如 0912-345-678）。
+- 明細表的 qty、unitPrice、totalPrice 請輸出無千分位純數字，例如 1、1100000、250000。`;
 
-        const visionParts = [{ text: promptText }];
+        const referenceTextBlock = combinedExtractedText.trim()
+          ? `\n\n【PDF 內嵌文字層交叉參考（請結合上方頁面影像進行空間欄位對齊，影像視覺位置優先）】\n${combinedExtractedText.slice(0, 12000)}`
+          : '';
+
+        const visionParts = [{ text: promptText + referenceTextBlock }];
         pageImagesBase64.forEach(b64 => {
           visionParts.push({
             inlineData: {
@@ -1498,8 +1551,9 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
           });
         });
 
-        const modelName = userApiKey ? 'gemini-3-flash-preview' : 'gemini-2.5-flash-preview-09-2025';
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(userApiKey)}`;
+        const apiKey = getActiveGeminiKey();
+        const modelName = apiKey ? 'gemini-3-flash-preview' : 'gemini-2.5-flash-preview-09-2025';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
         const response = await fetch(apiUrl, {
           method: 'POST',
@@ -1514,7 +1568,61 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
         });
 
         if (!response.ok) {
-          throw new Error(`AI 辨識服務回應異常 (${response.status})，請確認金鑰權限或網域設定`);
+          if (apiKey) {
+            let errDetail = '';
+            try {
+              const errBody = await response.json();
+              errDetail = errBody?.error?.message || '';
+            } catch (e) {}
+            throw new Error(`Gemini API 辨識失敗 (${response.status})：${errDetail || '請確認 API Key 是否正確或具備權限'}`);
+          }
+
+          stepText.textContent = '正在啟動本機文字層與中文光學影像 OCR 辨識...';
+          pctText.textContent = '75%';
+          bar.style.width = '75%';
+
+          let workingText = combinedExtractedText;
+
+          if (!workingText.trim()) {
+            if (!window.Tesseract) {
+              await new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+                s.onload = resolve;
+                s.onerror = () => reject(new Error('無法載入本機 OCR 辨識引擎'));
+                document.head.appendChild(s);
+              });
+            }
+
+            const worker = await Tesseract.createWorker('chi_tra+eng');
+            const ocrTexts = [];
+            for (let i = 0; i < pageDataUrls.length; i++) {
+              stepText.textContent = `正在進行本機繁體中文影像 OCR 辨識（第 ${i + 1} / ${pageDataUrls.length} 頁）...`;
+              const ocrPct = 75 + Math.round(((i + 1) / pageDataUrls.length) * 20);
+              pctText.textContent = `${ocrPct}%`;
+              bar.style.width = `${ocrPct}%`;
+              const ret = await worker.recognize(pageDataUrls[i]);
+              if (ret?.data?.text) {
+                ocrTexts.push(`--- 第 ${i + 1} 頁 ---\n${ret.data.text}`);
+              }
+            }
+            await worker.terminate();
+            workingText = ocrTexts.join('\n\n');
+          }
+
+          const matchedCount = extractFieldsFromRawText(workingText);
+          recalculateAndSave();
+
+          document.getElementById('pdf-status-text').textContent = `已完成辨識：${file.name}（共 ${totalPages} 頁）`;
+          document.getElementById('pdf-summary-badge').textContent = `本機辨識完成：自動帶入 ${matchedCount} 個基本欄位（點上方「⚙️ 設定 AI 辨識金鑰」可啟用完整表格 AI 辨識）`;
+          document.getElementById('pdf-raw-text').value = workingText.trim() || '已完成頁面渲染，請開啟上方「頁面縮圖」對照人工填寫。';
+          document.getElementById('pdf-raw-text').classList.remove('hidden');
+          resultPanel.classList.remove('hidden');
+
+          pctText.textContent = '100%';
+          bar.style.width = '100%';
+          showToast(`已完成 PDF 辨識並自動帶入 ${matchedCount} 個欄位！`);
+          return;
         }
 
         const resultJson = await response.json();
@@ -1532,8 +1640,6 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
           let val = (fieldsObj[el.name] || '').trim();
           if (el.name === '加盟總部名稱') {
             val = sanitizeFranchiseHqName(val, franchiseVal);
-          } else if (el.name === '設立日期' || el.name === '統一編號') {
-            // 原樣帶入一模一樣的文字，保留開頭 00
           } else if (PHONE_FIELD_NAMES.includes(el.name) && val) {
             val = formatPhone433(val);
           } else if (MONEY_FIELD_NAMES.includes(el.name) && val) {
@@ -1541,11 +1647,9 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
           } else if (ROC_DATE_FIELD_NAMES.includes(el.name) && val) {
             val = formatRocDate(val);
           }
+          el.value = val;
           if (val !== '') {
-            el.value = val;
             filledCount++;
-          } else if (el.name === '加盟總部名稱') {
-            el.value = '';
           }
         });
 
@@ -1579,7 +1683,7 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
 
         const totalParsedRows = parsedPrep.length + parsedEquip.length + parsedWorking.length;
         document.getElementById('pdf-status-text').textContent = `已成功辨識：${file.name}（共 ${totalPages} 頁）`;
-        document.getElementById('pdf-summary-badge').textContent = `AI 視覺辨識完成：自動帶入 ${filledCount} 個基本欄位、${totalParsedRows} 筆明細項目`;
+        document.getElementById('pdf-summary-badge').textContent = `AI 視覺辨識完成（${modelName}）：自動帶入 ${filledCount} 個基本欄位、${totalParsedRows} 筆明細項目`;
         document.getElementById('pdf-raw-text').value = aiData.auditNotes || '辨識完成，請逐一核對金額與勾選欄位。';
         document.getElementById('pdf-raw-text').classList.remove('hidden');
         resultPanel.classList.remove('hidden');
@@ -1609,7 +1713,7 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
     function confirmClearAllData() {
       closeConfirmModal();
       document.querySelectorAll('.track-field').forEach(el => {
-        el.value = '';
+        el.value = el.name === '設立日期' ? '000/00/00' : '';
       });
       ['prep', 'equip', 'working'].forEach(key => {
         ITEM_GROUPS[key].rows = [];
@@ -1621,28 +1725,35 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
     }
 
     function loadSavedData() {
-      updateApiButtonBadge();
+      const savedKey = localStorage.getItem(API_KEY_STORAGE);
+      if (savedKey) {
+        const keyInp = document.getElementById('gemini-api-key-input');
+        if (keyInp) keyInp.value = savedKey;
+      }
+      updateApiStatusBadge();
+
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
+          const estEl = document.querySelector('.track-field[name="設立日期"]');
+          if (estEl && !estEl.value.trim()) estEl.value = '000/00/00';
           ['prep', 'equip', 'working'].forEach(renderItemRows);
           recalculateAndSave();
           return;
         }
         const parsed = JSON.parse(raw);
         if (parsed.fields) {
-          const franchiseVal = parsed.fields['加盟事業'] || '';
           document.querySelectorAll('.track-field').forEach(el => {
             if (parsed.fields[el.name] !== undefined) {
               let val = parsed.fields[el.name];
               if (el.name === '加盟總部名稱') {
-                val = sanitizeFranchiseHqName(val, franchiseVal);
-              } else if (el.name === '設立日期' || el.name === '統一編號') {
-                // 原樣保留
+                val = sanitizeFranchiseHqName(val, parsed.fields['加盟事業']);
               } else if (PHONE_FIELD_NAMES.includes(el.name) && val) {
                 val = formatPhone433(val);
               } else if (MONEY_FIELD_NAMES.includes(el.name) && val) {
                 val = formatMoneyComma(val);
+              } else if (el.name === '設立日期') {
+                val = formatRocDate(val || '000/00/00');
               } else if (ROC_DATE_FIELD_NAMES.includes(el.name) && val) {
                 val = formatRocDate(val);
               }
@@ -1650,6 +1761,8 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
             }
           });
         }
+        const estEl = document.querySelector('.track-field[name="設立日期"]');
+        if (estEl && !estEl.value.trim()) estEl.value = '000/00/00';
         ['prep', 'equip', 'working'].forEach(key => {
           ITEM_GROUPS[key].rows = (parsed.items && Array.isArray(parsed.items[key])) ? parsed.items[key] : [];
           renderItemRows(key);
@@ -1669,12 +1782,12 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
         '申貸銀行': '臺灣中小企業銀行 忠孝分行',
         '申貸情形': '簡易貸',
         '申請貸款額度': '無擔保貸款',
-        '申請貸款額度(元)': '1,000,000',
+        '申請貸款額度(元)': '2,000,000',
         '申請貸款年限(年)': '5',
         '本金寬限期(年)': '1',
-        '創業準備金(元)': '150,000',
-        '購置廠房、營業場所、機器、設備金額(元)': '550,000',
-        '營運週轉金額(元)': '300,000',
+        '創業準備金(元)': '0',
+        '購置廠房、營業場所、機器、設備金額(元)': '2,000,000',
+        '營運週轉金額(元)': '0',
         '通訊地址（通知書寄送）': '106 臺北市大安區忠孝東路四段100號3樓',
         '代表人姓名': '林子涵',
         '身分證字號': 'A223456789',
@@ -1691,7 +1804,7 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
         '子女數': '0',
         '次要聯絡人姓名': '陳建宏',
         '次要聯絡人聯絡電話': '0922-888-999',
-        '設立日期': '113/06/01',
+        '設立日期': '115/10/10',
         '登記資本額': '600,000',
         '加盟事業': '否',
         '加盟總部名稱': '',
@@ -1705,12 +1818,12 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
         '工廠或其他電話': '',
         '主要行業別': '烘焙炊蒸食品製造及零售業',
         '主要產品或服務': '低糖手作歐式麵包、精品手沖咖啡及企業午茶禮盒訂製',
-        '本計畫資金總額': '1,500,000',
+        '本計畫資金總額': '2,500,000',
         '自備金額': '500,000',
         '親友借款金額': '0',
         '已向銀行借款金額': '0',
-        '本次申請青創貸款金額': '1,000,000',
-        '本次貸款具體用途說明': '用於門市室內裝修、採購雙層專業烘焙烤箱與急速冷凍櫃，以及支應前六個月原物料進貨與店租人事週轉。'
+        '本次申請青創貸款金額': '2,000,000',
+        '本次貸款具體用途說明': '用於門市室內裝修、採購專業設備及支應營運。'
       };
 
       document.querySelectorAll('.track-field').forEach(el => {
@@ -1719,18 +1832,14 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
         }
       });
 
-      ITEM_GROUPS.prep.rows = [
-        { name: '商業登記與會計師簽證規費', qty: '1', price: '50000', total: '50000' },
-        { name: '品牌識別設計與官網建置', qty: '1', price: '100000', total: '100000' }
-      ];
+      ITEM_GROUPS.prep.rows = [];
       ITEM_GROUPS.equip.rows = [
-        { name: '雙層專業石板烘焙烤箱', qty: '1', price: '350000', total: '350000' },
-        { name: '商用急速冷凍櫃', qty: '1', price: '200000', total: '200000' }
+        { name: '室內裝修工程', qty: '1', price: '1100000', total: '1100000' },
+        { name: '石板烘焙烤箱', qty: '1', price: '250000', total: '250000' },
+        { name: '急速冷凍櫃與發酵箱', qty: '1', price: '500000', total: '500000' },
+        { name: 'POS收銀與咖啡機組', qty: '1', price: '150000', total: '150000' }
       ];
-      ITEM_GROUPS.working.rows = [
-        { name: '進口烘焙原物料採購', qty: '6', price: '30000', total: '180000' },
-        { name: '門市營業場所租金週轉', qty: '3', price: '40000', total: '120000' }
-      ];
+      ITEM_GROUPS.working.rows = [];
 
       ['prep', 'equip', 'working'].forEach(renderItemRows);
       recalculateAndSave();
@@ -1758,17 +1867,10 @@ ${combinedExtractedText.trim() ? `\n【PDF 內嵌文字層交叉比對參考】�
       }
       if (ROC_DATE_FIELD_NAMES.includes(el.name)) {
         el.addEventListener('blur', () => {
-          if (el.value.trim()) {
+          if (el.name === '設立日期' || el.value.trim()) {
             el.value = formatRocDate(el.value);
             recalculateAndSave();
           }
-        });
-      }
-      if (el.name === '加盟總部名稱') {
-        el.addEventListener('blur', () => {
-          const status = document.querySelector('.track-field[name="加盟事業"]')?.value || '';
-          el.value = sanitizeFranchiseHqName(el.value, status);
-          recalculateAndSave();
         });
       }
     });
