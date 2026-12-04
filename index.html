@@ -960,6 +960,11 @@
         }
         data[el.name] = val;
       });
+      // 若「加盟事業」為「否」或加盟總部名稱填寫無/不適用，則統一清空為空白
+      const hqVal = (data['加盟總部名稱'] || '').trim();
+      if (data['加盟事業'] === '否' || /^(?:無|無加盟|不適用|非加盟|none|n\/a|-|—)$/i.test(hqVal)) {
+        data['加盟總部名稱'] = '';
+      }
       return data;
     }
 
@@ -1145,6 +1150,11 @@
       obj['設立日期'] = rocEstDate;
       obj['AM'] = rocEstDate;
 
+      // 加盟總部名稱若無則保持空白
+      if (!obj['加盟總部名稱'] || obj['加盟事業'] === '否') {
+        obj['加盟總部名稱'] = '';
+      }
+
       obj._bhToBvColumns = bhToBvOrdered;
       obj._preserveSheetFormat = true;
       return obj;
@@ -1235,24 +1245,37 @@ function doPost(e) {
     var nextRow = sheet.getLastRow() + 1;
 
     // 依標題列自動對應填入
-    var rowValues = headers.map(function(h) {
+    var estDateColIndex = -1;
+    var rowValues = headers.map(function(h, idx) {
       var key = String(h || '').trim();
       if (!key) return '';
+      if (key === '設立日期' || key === '核准設立日期') {
+        estDateColIndex = idx + 1;
+      }
       return data[key] !== undefined ? data[key] : '';
     });
     sheet.getRange(nextRow, 1, 1, rowValues.length).setValues([rowValues]);
 
-    // 強制確保 AM 欄 (第39欄) 寫入設立日期（維持文字格式避免變時間）
-    if (data['AM'] !== undefined && data['AM'] !== '') {
-      sheet.getRange(nextRow, 39).setNumberFormat('@').setValue(String(data['AM']));
+    // 強制確保「設立日期」與 AM 欄 (第39欄) 寫入純文字民國年/月/日格式（避免 Google 試算表自動轉為時間或錯誤日期）
+    var estDateStr = data['設立日期'] !== undefined && data['設立日期'] !== '' ? String(data['設立日期']) : (data['AM'] !== undefined ? String(data['AM']) : '');
+    if (estDateStr !== '') {
+      if (estDateColIndex > 0) {
+        sheet.getRange(nextRow, estDateColIndex).setNumberFormat('@').setValue(estDateStr);
+      }
+      sheet.getRange(nextRow, 39).setNumberFormat('@').setValue(estDateStr);
     }
 
-    // 強制確保 BH~BV 欄 (第60~74欄) 精準對應三組明細與小計
+    // 強制確保 BH~BV 欄 (第60~74欄) 精準對應三組明細與小計（明細項目、數量、單價、總價設為純文字 '@' 保留逐行換行，避免 Google 試算表自動合併成單一數字或科學記號）
     var colLetters = ['BH','BI','BJ','BK','BL','BM','BN','BO','BP','BQ','BR','BS','BT','BU','BV'];
     for (var i = 0; i < colLetters.length; i++) {
       var colCode = colLetters[i];
       if (data[colCode] !== undefined) {
-        sheet.getRange(nextRow, 60 + i).setValue(data[colCode]);
+        var targetCell = sheet.getRange(nextRow, 60 + i);
+        if (i % 5 !== 4) {
+          targetCell.setNumberFormat('@').setValue(String(data[colCode]));
+        } else {
+          targetCell.setValue(data[colCode]);
+        }
       }
     }
 
@@ -1368,16 +1391,19 @@ function doPost(e) {
           if (el) {
             let val = m[1].trim();
             if (HEADER_STOP_WORDS.test(val)) return;
+            if (rule.key === '加盟總部名稱' && /^(?:無|無加盟|不適用|非加盟|none|n\/a|-|—)$/i.test(val)) {
+              val = '';
+            }
             if (MONEY_FIELD_NAMES.includes(rule.key)) {
               let num = parseNumber(val);
-              if (m[2] === '萬元') num = num * 10000;
+              if (m[2] && m[2].includes('萬')) num = num * 10000;
               val = formatMoneyComma(num);
             } else if (PHONE_FIELD_NAMES.includes(rule.key)) {
               val = formatPhone433(val);
             } else if (ROC_DATE_FIELD_NAMES.includes(rule.key)) {
               val = formatRocDate(val);
             }
-            if (val && !HEADER_STOP_WORDS.test(val)) {
+            if (val !== '') {
               el.value = val;
               filled++;
             }
@@ -1555,6 +1581,7 @@ function doPost(e) {
 - 所有金額欄位（申請貸款額度(元)、創業準備金(元)、購置廠房、營業場所、機器、設備金額(元)、營運週轉金額(元)、登記資本額、本計畫資金總額、自備金額、親友借款金額、已向銀行借款金額、本次申請青創貸款金額），請換算為元並統一輸出千分位格式（例如文件寫 100 萬元，請輸出 "1,000,000"；若為 0 則輸出 "0"）。
 - 日期欄位（出生日期、設立日期）請統一轉換為「民國年/月/日」格式（例如民國112年3月15日或2023-03-15，請輸出 "112/03/15"）。
 - 電話號碼欄位（住家電話、手機號碼、次要聯絡人聯絡電話、工商登記電話、實際營運電話、工廠或其他電話），若為 10 碼數字請統一格式為「四碼-三碼-三碼」（例如 0912-345-678）。
+- 「加盟總部名稱」欄位：若加盟事業勾選「否」或文件中未填寫加盟總部名稱（或填寫無），請務必輸出空字串 ""（保持空白）。
 - 其他勾選欄位（如性別、教育程度、婚姻狀況、加盟事業、經營型態），請觀察哪一個方框有打勾、畫圈或塗黑，只填入被選取的那一項。
 - 身分證字號與統一編號請仔細辨識英文字母與數字（區分 0 與 O、1 與 I、8 與 B）。
 - 若某欄位在文件中完全找不到或空白，請回傳空字串 ""，切勿臆測編造。
@@ -1662,9 +1689,12 @@ function doPost(e) {
         // Apply recognized form fields
         let filledCount = 0;
         const fieldsObj = aiData.fields || {};
+        const isNotFranchise = (fieldsObj['加盟事業'] || '').trim() === '否';
         document.querySelectorAll('.track-field').forEach(el => {
           let val = (fieldsObj[el.name] || '').trim();
-          if (PHONE_FIELD_NAMES.includes(el.name) && val) {
+          if (el.name === '加盟總部名稱' && (isNotFranchise || /^(?:無|無加盟|不適用|非加盟|none|n\/a|-|—)$/i.test(val))) {
+            val = '';
+          } else if (PHONE_FIELD_NAMES.includes(el.name) && val) {
             val = formatPhone433(val);
           } else if (MONEY_FIELD_NAMES.includes(el.name) && val) {
             val = formatMoneyComma(val);
