@@ -1272,46 +1272,6 @@ function doPost(e) {
       showToast('已複製最新 Apps Script 程式碼！若試算表仍未寫入，請貼入試算表的 Apps Script 並重新部署「新版本」');
     }
 
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = DEFAULT_GSHEET_WEBHOOK_URL;
-        form.target = 'gsheet-hidden-iframe';
-        form.style.display = 'none';
-
-        // 同時送出 payload 欄位與平鋪欄位，確保不論 Apps Script 讀取 e.parameter 或 e.postData 都能接收
-        const payloadInput = document.createElement('input');
-        payloadInput.type = 'hidden';
-        payloadInput.name = 'payload';
-        payloadInput.value = jsonStr;
-        form.appendChild(payloadInput);
-
-        Object.entries(payload).forEach(([k, v]) => {
-          if (k.startsWith('_')) return;
-          const inp = document.createElement('input');
-          inp.type = 'hidden';
-          inp.name = k;
-          inp.value = v !== undefined && v !== null ? String(v) : '';
-          form.appendChild(inp);
-        });
-
-        document.body.appendChild(form);
-        form.submit();
-        setTimeout(() => form.remove(), 1500);
-
-        showToast('資料已送出至 Google 試算表！正在開啟試算表供您核對...');
-        setTimeout(() => {
-          window.open(TARGET_GSHEET_URL, '_blank', 'noopener,noreferrer');
-        }, 600);
-      } catch (err) {
-        showToast(`匯出發生異常：${err.message}`, true);
-      } finally {
-        setTimeout(() => {
-          btn.disabled = false;
-          btn.innerHTML = originalHtml;
-        }, 800);
-      }
-    }
-
     // PDF Upload & AI Vision Scanning
     function setupPdfUpload() {
       const dropzone = document.getElementById('pdf-dropzone');
